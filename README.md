@@ -21,7 +21,7 @@ A cedant statement applies a 32.5% commission on a premium of 10,000,000 units (
 
 ## Tech Stack
 
-- Python 3.11+ (target 3.15) — Recommended — pending final approval
+- Python 3.12 — Recommended — pending final approval
 - FastAPI — Recommended — pending final approval
 - PostgreSQL — Recommended — pending final approval
 - SQLAlchemy 2.x + Alembic — Recommended — pending final approval
@@ -53,7 +53,7 @@ The frontend is a React 19 + Vite + TypeScript SPA in `frontend/` (Recommended �
 
 ## Getting Started
 
-Prerequisites: Python 3.11+, PostgreSQL, Node.js 20+, and npm.
+Prerequisites: Python 3.12, PostgreSQL, Node.js 20+, and npm.
 
 Commands (scaffolding in place; implementation not yet started):
 Backend:
