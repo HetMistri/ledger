@@ -1,0 +1,24 @@
+# TreatyLedger backend — planned scaffolding only (no business logic yet).
+# All tech choices: Recommended — pending final approval (see ADR-001).
+# uv-based workflow: `uv sync`, `uv run ...`
+
+[build-system]
+requires = ["hatchling"]
+
+[project]
+name = "treaty-ledger"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "psycopg2-binary",
+    "sqlalchemy[asyncio]",
+    "alembic",
+    "pydantic-settings",
+    "python-dotenv",
+    "httpx",
+]
+
+[tool.uv]
+dev-dependencies = ["pytest", "ruff", "mypy"]

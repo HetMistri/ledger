@@ -1,0 +1,89 @@
+# TreatyLedger
+
+## Overview
+
+One-line overview: TreatyLedger is a planning document set for a reinsurance treaty and statement verifier that ingests treaty addenda and quarterly cedant statements, extracts versioned treaty rules through human-approved drafts, computes exact premiums and commissions with a deterministic engine, and reconciles statements against treaty terms.
+
+## Problem
+
+Reinsurers receive quarterly statements (bordereaux) from insurers (cedants) detailing premiums, claims, and commissions. Over time, treaty addenda override earlier clauses, and commissions fluctuate based on sliding-scale loss ratios. Manual reconciliation misses subtle discrepancies, leading to massive overpayments or under-accruals, and off-the-shelf LLMs fail when asked to audit statements because they silently apply superseded clauses or hallucinate sliding-scale commission math across multi-period addenda.
+
+## MVP Pipeline
+
+1. Ingest treaty files, EDGAR references, and statement JSON.
+2. LLM extracts treaty clauses and addenda into versioned extraction drafts, which are human-approved before promotion.
+3. Deterministic engine computes exact premiums and commissions from the active rule graph.
+4. Exception agent flags discrepancies and drafts a formal query to the cedant.
+
+## Demo Moment
+
+A cedant statement applies a 32.5% commission on a premium of 10,000,000 units (see the INR/paise convention in ADR-004), while the active addendum plus loss ratio dictates 30%. The engine catches the $250,000 overcharge (2.5% of the premium) and cites the exact overriding clause/addendum.
+
+## Tech Stack
+
+- Python 3.11+ (target 3.15) — Recommended — pending final approval
+- FastAPI — Recommended — pending final approval
+- PostgreSQL — Recommended — pending final approval
+- SQLAlchemy 2.x + Alembic — Recommended — pending final approval
+- LangChain-style provider-agnostic structured-output LLM client — Recommended — pending final approval
+- pytest/ruff/mypy — Recommended — pending final approval
+
+## Frontend
+
+The frontend is a React 19 + Vite + TypeScript SPA in `frontend/` (Recommended — pending final approval), consumes the FastAPI REST contract, screens: Dashboard/ingest, Rule Management, Reconciliation Results, Exceptions & Query Drafts, Demo mode; see docs/FRONTEND.md.
+
+## Repository Layout
+
+| Path | Purpose |
+| --- | --- |
+| README.md | Project overview and documentation index |
+| docs/ | Planning documents |
+| docs/adr/ | Architecture decision records |
+| docs/ARCHITECTURE.md | System architecture |
+| docs/IMPLEMENTATION_PLAN.md | Phased implementation plan |
+| docs/TODOS.md | Ownership and task assignments |
+| docs/OPEN_QUESTIONS.md | Open questions |
+| docs/adr/ADR-001-stack.md | ADR: stack |
+| docs/adr/ADR-002-version-resolution.md | ADR: version resolution |
+| docs/adr/ADR-003-approval-gate.md | ADR: approval gate |
+| docs/adr/ADR-004-money-paise.md | ADR: money |
+| docs/FRONTEND.md | Frontend integration plan |
+| docs/adr/ADR-005-frontend-stack.md | ADR: frontend stack |
+| frontend/ | React 19 + Vite + TypeScript SPA (Vite-created, exists in `frontend/`); Recommended — pending final approval |
+
+## Getting Started
+
+Prerequisites: Python 3.11+, PostgreSQL, Node.js 20+, and npm.
+
+Commands (scaffolding in place; implementation not yet started):
+Backend:
+- uv sync
+- uv run alembic upgrade head
+- uv run pytest
+
+Frontend (run from `frontend/`):
+- npm install
+- npm run dev
+- npm run build
+- npx tsc (type checks)
+
+Or start both services via `./start.sh` (Unix) or `.\start.ps1` (Windows).
+
+## Documentation Index
+
+| Document | Link |
+| --- | --- |
+| Architecture | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Implementation Plan | [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) |
+| Todos | [docs/TODOS.md](docs/TODOS.md) |
+| Open Questions | [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) |
+| Frontend | [docs/FRONTEND.md](docs/FRONTEND.md) |
+| ADR-001 Stack | [docs/adr/ADR-001-stack.md](docs/adr/ADR-001-stack.md) |
+| ADR-002 Version Resolution | [docs/adr/ADR-002-version-resolution.md](docs/adr/ADR-002-version-resolution.md) |
+| ADR-003 Approval Gate | [docs/adr/ADR-003-approval-gate.md](docs/adr/ADR-003-approval-gate.md) |
+| ADR-004 Money | [docs/adr/ADR-004-money-paise.md](docs/adr/ADR-004-money-paise.md) |
+| ADR-005 Frontend Stack | [docs/adr/ADR-005-frontend-stack.md](docs/adr/ADR-005-frontend-stack.md) |
+
+## Status
+
+Scaffolding in place (Docker, start scripts, Vite frontend, backend stubs); implementation not yet started.
