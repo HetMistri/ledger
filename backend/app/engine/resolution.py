@@ -195,7 +195,7 @@ def resolve_clause(
 
     for addendum in ordered_addenda:
         for key, value in addendum.override_fields.items():
-            effective_fields[key] = deepcopy(value)
+            effective_fields[key] = deepcopy(value)  # type: ignore[index,assignment]
         effective_additive = _merge_additive_mapping(
             effective_additive, addendum.additive_fields
         )

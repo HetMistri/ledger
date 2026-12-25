@@ -1,14 +1,11 @@
 """Alembic environment configured from DATABASE_URL with all SQLAlchemy models registered."""
 
 import os
-import sys
 from logging.config import fileConfig
-from pathlib import Path
 
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
-
 from app.rules.models import Base
 
 config = context.config

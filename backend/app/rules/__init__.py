@@ -10,16 +10,16 @@ enable autogeneration, point it here, e.g.::
 """
 
 from app.rules.models import (
-    Base,
     AddendumNode,
+    Base,
     ClauseNode,
     ExtractionDraft,
     RuleVersion,
 )
 
 __all__ = [
-    "Base",
     "AddendumNode",
+    "Base",
     "ClauseNode",
     "ExtractionDraft",
     "RuleVersion",

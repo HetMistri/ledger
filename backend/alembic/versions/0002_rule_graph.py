@@ -6,11 +6,11 @@ tables in foreign-key dependency order, matching app.rules.models exactly.
 Downgrade drops the tables in reverse dependency order.
 """
 
-from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "0002_rule_graph"
