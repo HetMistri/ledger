@@ -42,9 +42,10 @@ import json
 import logging
 import os
 import time
+import types
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Literal, Type
+from typing import Literal, Self
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -52,14 +53,14 @@ from pydantic import BaseModel, ValidationError
 logger = logging.getLogger(__name__)
 
 __all__ = [
-    "LLMClient",
-    "LLMProvider",
     "HttpLLMProvider",
+    "LLMClient",
     "LLMError",
+    "LLMIdempotencyError",
+    "LLMProvider",
     "LLMProviderError",
     "LLMTimeoutError",
     "LLMValidationError",
-    "LLMIdempotencyError",
 ]
 
 _DEFAULT_SYSTEM_PROMPT = (
@@ -363,7 +364,7 @@ class LLMClient:
     async def extract_structured(
         self,
         prompt: str,
-        schema: Type[BaseModel],
+        schema: type[BaseModel],
         *,
         request_id: str | None = None,
     ) -> BaseModel:
@@ -413,11 +414,12 @@ class LLMClient:
         if request_id is not None:
             async with self._lock:
                 record = self._records.get(request_id)
-                if record is not None and record.status == "complete":
-                    if (
-                        time.monotonic() - record.created_at
-                        <= self._idempotency_ttl_seconds
-                    ):
+                if (
+                    record is not None
+                    and record.status == "complete"
+                    and time.monotonic() - record.created_at
+                    <= self._idempotency_ttl_seconds
+                ):
                         cached = record.result
                         assert cached is not None
                         logger.info(
@@ -523,10 +525,10 @@ class LLMClient:
                     wrapped.__cause__ = exc
                     exc = wrapped
                 elif isinstance(exc, httpx.RequestError):
-                    wrapped = LLMProviderError(f"LLM provider request failed: {exc}")
+                    wrapped = LLMProviderError(f"LLM provider request failed: {exc}")  # type: ignore[assignment]
                     wrapped.__cause__ = exc
                     exc = wrapped
-                last_error = exc
+                last_error = exc  # type: ignore[assignment]
                 if request_id is not None:
                     async with self._lock:
                         self._records[request_id] = _IdempotencyRecord(
@@ -552,7 +554,7 @@ class LLMClient:
                         "error": exc.__class__.__name__,
                     },
                 )
-                raise exc
+                raise
             else:
                 duration = time.monotonic() - attempt_start
                 if request_id is not None:
@@ -578,13 +580,13 @@ class LLMClient:
     async def aclose(self) -> None:
         await self._provider.aclose()
 
-    async def __aenter__(self) -> LLMClient:
+    async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(
         self,
         exc_type: type[BaseException] | None,
         exc: BaseException | None,
-        tb: object | None,
+        tb: types.TracebackType | None,
     ) -> None:
         await self.aclose()

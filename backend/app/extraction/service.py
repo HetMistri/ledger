@@ -22,7 +22,6 @@ from app.extraction.schemas import (
 from app.rules.models import ExtractionDraft
 from app.rules.schemas import ExtractionDraftRead
 
-
 _DRAFT_TYPE_TO_SCHEMA: dict[str, type] = {
     "clause": ClauseExtractionOutput,
     "addendum": AddendumExtractionOutput,
@@ -47,7 +46,8 @@ class ExtractionService:
             raise ValueError(f"Unknown draft_type: {draft_type!r}")
 
         try:
-            validated = schema_cls.model_validate(extraction_output)
+            # pydantic v2 model_validate; type:narrowed at call site
+            validated = schema_cls.model_validate(extraction_output)  # type: ignore[attr-defined]
         except Exception as exc:
             raise ValueError(
                 f"Extraction output failed validation for {draft_type}: {exc}"

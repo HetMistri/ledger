@@ -14,7 +14,7 @@ Approval state machine (ExtractionDraft):
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import select, update
@@ -52,7 +52,7 @@ class RulesService:
 
         previous = draft.status
         draft.status = "approved"
-        draft.approved_at = datetime.now(timezone.utc)
+        draft.approved_at = datetime.now(UTC)
         draft.approved_by = approved_by
         await session.flush()
         await session.refresh(draft)
@@ -80,7 +80,7 @@ class RulesService:
 
         previous = draft.status
         draft.status = "rejected"
-        draft.rejected_at = datetime.now(timezone.utc)
+        draft.rejected_at = datetime.now(UTC)
         draft.rejection_reason = rejection_reason
         await session.flush()
         await session.refresh(draft)

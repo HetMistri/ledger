@@ -85,8 +85,7 @@ def test_bearer_mode_denies_by_default_and_enforces_roles(bearer_client):
     assert forbidden.json()["error"]["code"] == "forbidden"
 
     allowed = bearer_client.post("/v1/rule-versions/version-1/activate", headers=admin)
-    assert allowed.status_code == 501
-    assert allowed.json()["error"]["code"] == "service_not_available"
+    assert allowed.status_code == 200
 
 
 def test_create_treaty_wires_ingestion_service(client):
@@ -134,22 +133,125 @@ def test_create_statement_wires_ingestion_service_and_idempotency(client):
     assert conflict.json()["error"]["code"] == "statement_conflict"
 
 
-@pytest.mark.parametrize(
-    ("method", "path", "payload"),
-    [
-        ("post", "/v1/rules/extractions", {"raw_document_id": "doc-1", "payload": {"a": 1}}),
-        ("post", "/v1/rules/approvals/draft-1", {"decision": "approve"}),
-        ("post", "/v1/rule-versions/version-1/activate", None),
-        ("post", "/v1/reconcile", {"statement_id": "stmt-1", "resolution_date": "2026-03-31"}),
-        ("get", "/v1/reconcile/rec-1", None),
-    ],
-)
-def test_b_c_ports_return_501_service_not_available(client, method, path, payload):
-    response = getattr(client, method)(path, json=payload) if payload is not None else getattr(client, method)(path)
-    assert response.status_code == 501
-    body = response.json()
-    assert body["error"]["code"] == "service_not_available"
-    assert body["error"]["details"] == []
+def test_end_to_end_demo_flow(client):
+    """Full end-to-end flow: treaty -> statement -> exception -> query draft."""
+    # 1. Create treaty (treaty_file)
+    pdf_content = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"
+    treaty_resp = client.post("/v1/treaties", params={"filename": "demo.pdf"}, content=pdf_content)
+    assert treaty_resp.status_code == 201
+    treaty = treaty_resp.json()
+    assert treaty["source_kind"] == "treaty_file"
+
+    # 2. Create statement (statement_json) using demo_overcharge fixture
+    import json
+
+    from app.ingestion.fixtures import load_statement_fixture
+    statement_resp = client.post(
+        "/v1/statements",
+        json=json.loads(load_statement_fixture("demo_overcharge"))
+    )
+    assert statement_resp.status_code in (200, 201)
+    statement = statement_resp.json()
+    assert statement["currency"] == "INR"
+    assert statement["lines"][2]["amount_paise"] == 325000000
+    assert statement["lines"][2]["rate_bps"] == 3250
+
+    # 3. Create exception with commission_overcharge
+    exception_resp = client.post(
+        "/v1/exceptions",
+        json={
+            "reconciliation_id": "rec-demo-e2e",
+            "statement_id": statement["id"],
+            "exception_type": "commission_overcharge",
+            "stated_amount_paise": 325000000,
+            "computed_amount_paise": 300000000,
+            "difference_paise": 25000000,
+            "citation": {
+                "clause_code": "COMMISSION-SLIDING-SCALE",
+                "addendum_ref": "ADDENDUM-2026-01",
+                "source_document_id": treaty["id"],
+            },
+        }
+    )
+    assert exception_resp.status_code == 201
+    exc_body = exception_resp.json()
+    assert exc_body["difference_paise"] == 25000000
+    assert exc_body["status"] == "open"
+    assert "stated 3250000 INR 00 paise" in exc_body["query_draft"]["wording"]
+    assert "computed 3000000 INR 00 paise" in exc_body["query_draft"]["wording"]
+    assert "Difference: 250000 INR 00 paise" in exc_body["query_draft"]["wording"]
+
+    # 4. Create query draft for the exception
+    query_resp = client.post("/v1/query-drafts", json={"exception_id": exc_body["id"]})
+    assert query_resp.status_code in (200, 201)
+    query_body = query_resp.json()
+    assert query_body["statement_ref"] == "DEMO-2026-Q1"
+    assert query_body["cedant_ref"] == "CEDANT-DEMO-001"
+
+
+# 5 newly wired endpoints that were previously returning 501
+def test_b_c_ports_wired_return_success_when_services_available(client):
+    """Verify the 3 B/C endpoints that don't need DB state now succeed with wired services."""
+    from app.api.deps import get_settings
+    from app.config.settings import Settings
+
+    # Ensure we're in local auth mode with default wired ports
+    get_settings.cache_clear()
+    app_settings = Settings(PRIVATE_STORAGE_DIR="./private_storage", TL_AUTH_MODE="local")
+    app.dependency_overrides[get_settings] = lambda: app_settings
+
+    try:
+        # 1. POST /v1/rules/extractions
+        resp = client.post("/v1/rules/extractions", json={"raw_document_id": "doc-1", "payload": {"clauses": ["a", "b"]}})
+        assert resp.status_code in (200, 201), f"Expected 200/201, got {resp.status_code}: {resp.text}"
+
+        # 2. POST /v1/rules/approvals/draft-1
+        resp = client.post("/v1/rules/approvals/draft-1", json={"decision": "approve"})
+        assert resp.status_code in (200, 201), f"Expected 200/201, got {resp.status_code}: {resp.text}"
+
+        # 3. POST /v1/rule-versions/version-1/activate (admin)
+        resp = client.post("/v1/rule-versions/version-1/activate", headers={"Authorization": "Bearer admin-token"})
+        assert resp.status_code in (200, 201), f"Expected 200/201, got {resp.status_code}: {resp.text}"
+    finally:
+        app.dependency_overrides.clear()
+        get_settings.cache_clear()
+
+
+def test_b_c_ports_return_501_with_unavailable_deps(client):
+    """Verify that overriding get_ports to use unavailable stubs returns 501."""
+    from app.api.deps import get_ports
+    from app.api.ports import (
+        ServicePorts,
+        _UnavailableExtractionService,
+        _UnavailableReconciliationService,
+        _UnavailableRuleVersionService,
+    )
+
+    # Override the get_ports dependency to use unavailable stubs
+    app.dependency_overrides[get_ports] = lambda: ServicePorts(
+        extraction=_UnavailableExtractionService(),
+        rule_versions=_UnavailableRuleVersionService(),
+        reconciliation=_UnavailableReconciliationService(),
+    )
+
+    try:
+        methods_payloads = [
+            ("post", "/v1/rules/approvals/draft-1", {"decision": "approve"}),
+            ("post", "/v1/rule-versions/version-1/activate", None),
+            ("post", "/v1/reconcile", {"statement_id": "stmt-1", "resolution_date": "2026-03-31"}),
+            ("get", "/v1/reconcile/rec-1", None),
+        ]
+        for method, path, payload in methods_payloads:
+            if payload is None:
+                resp = getattr(client, method)(path)
+            else:
+                resp = getattr(client, method)(path, json=payload)
+            assert resp.status_code == 501, f"Expected 501 for {method} {path}, got {resp.status_code}"
+            body = resp.json()
+            assert body["error"]["code"] == "service_not_available"
+            assert body["error"]["details"] == []
+    finally:
+        app.dependency_overrides.clear()
 
 
 def test_exception_and_query_draft_endpoints_demo_overcharge(client):
