@@ -86,4 +86,4 @@ Or start both services via `./start.sh` (Unix) or `.\start.ps1` (Windows).
 
 ## Status
 
-Scaffolding in place (Docker, start scripts, Vite frontend, backend stubs); implementation not yet started.
+Deterministic engine (Person C, tasks C1–C5) is implemented and verified locally (`25/25` `unittest` tests incl. demo case, `compileall`, zero floating-point operations); Persons A, B, D, and E integration on `main` remains pending. Sliding-scale loss-ratio commission formula remains TBD per `docs/OPEN_QUESTIONS.md`.

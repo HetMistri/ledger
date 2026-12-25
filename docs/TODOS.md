@@ -17,11 +17,11 @@ Each person owns a slice. Dependencies: C needs B; D needs A, B, C; E (frontend)
 
 ## Person C — Deterministic Engine
 
-- C1: money utilities: integer paise arithmetic helpers.
-- C2: version resolution algorithm + addenda override precedence.
-- C3: commission calculation from active clause version + addenda; sliding-scale loss ratio - formula TBD per open questions.
-- C4: reconciliation engine: compare computed vs stated; emit ReconciliationResult with citations.
-- C5: demo case test: 32.5% stated vs 30% required → $250,000 overcharge with clause citation.
+- [x] C1: money utilities: integer paise and basis-point arithmetic helpers (`backend/app/engine/money.py`; zero floats, rejects `float`/`bool`, strict rounding modes, comma/currency validation).
+- [x] C2: version resolution algorithm + addenda override precedence (`backend/app/engine/resolution.py`; ADR-002 exact algorithm, inclusive boundary dates, plain `date` validation, inactive rule exclusion, tie detection, override & additive merge, citations).
+- [x] C3: commission calculation from active clause version + addenda (`backend/app/engine/commission.py`; layer-by-layer addendum precedence, exact integer paise math; sliding-scale loss ratio formula remains TBD per `docs/OPEN_QUESTIONS.md` and raises `CommissionFormulaNotConfiguredError`).
+- [x] C4: reconciliation engine: compare computed vs stated; emit `ReconciliationResult` with citations (`backend/app/engine/reconcile.py`, `backend/app/engine/models.py`, `backend/app/engine/__init__.py`; all 5 statuses per AGENTS.md §10, deterministic SHA-256 ID).
+- [x] C5: demo case test: 32.5% stated vs 30% required → 25,000,000 paise (250,000.00 major units) overcharge with overriding addendum + base clause citations (`backend/tests/test_engine_*.py`; 25/25 `unittest` tests PASS; `uv`/`pytest`/`ruff`/`mypy` not installed in local env).
 
 ## Person D — API, Exceptions, Query Drafts, Docs
 

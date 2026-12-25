@@ -11,7 +11,7 @@ Phased plan. Phases are sequential due to data dependencies: ingestion before ex
 | Phase 1 — Foundation & Schema | Project scaffolding: pyproject.toml, app/config/settings.py, initial Alembic schema | Person D | pyproject.toml, app/config/settings.py, alembic/versions/0001_initial_schema.py | — | uv run alembic upgrade head |
 | Phase 2 — Ingestion | accept treaty files / EDGAR references / statement JSON; store raw payload with checksum and metadata | Person A | app/ingestion/* | Phase 1 | pytest |
 | Phase 3 — Extraction & Rule Graph | extraction package (prompt templates, provider-agnostic LLM client, Pydantic output schemas) and rule graph models (ExtractionDraft lifecycle, RuleVersion, ClauseNode, AddendumNode) | Person B | app/extraction/*, app/rules/* | Phase 1 | pytest |
-| Phase 4 — Engine & Reconciliation | money utilities, version resolution + addenda precedence, commission calculation, reconciliation engine, demo case test | Person C | app/engine/* | Phase 1, Phase 3 | pytest (incl. demo case) |
+| Phase 4 — Engine & Reconciliation | money utilities, version resolution + addenda precedence, commission calculation, reconciliation engine, demo case test | Person C | backend/app/engine/*, backend/tests/test_engine_*.py | Phase 1, Phase 3 (decoupled via local dataclasses pending Person B) | DONE (25/25 `unittest` PASS; `pytest` pending env setup) |
 | Phase 5 — Exceptions & Query Drafts | exception agent: on discrepancy create Exception and draft formal query to cedant | Person D | app/exceptions/* | Phase 1, Phase 4 | pytest |
 | Phase 6 — API Integration & Demo | FastAPI app skeleton, settings, routing; endpoints for treaties, statements, extractions, approvals, activation, reconciliation, exceptions, query drafts | Person D | app/api/* | Phase 1, Phase 2, Phase 3, Phase 4, Phase 5 | integration tests + demo run |
 | Phase 7 — Frontend scaffold | Scaffold React frontend: package.json, vite.config.ts, tsconfig.json, index.html, .env.example (Vite-created; verify/adjust /v1 proxy + .env.example) | Person E | frontend/package.json, frontend/vite.config.ts, frontend/tsconfig.json, frontend/index.html, frontend/.env.example | Phase 6 | npm run build |
@@ -40,9 +40,11 @@ Verify: pytest.
 
 ### Phase 4 — Engine & Reconciliation
 
-Files: app/engine/*.
+Status: DONE (verified locally; Person B rule-graph adapters pending).
+Files: `backend/app/engine/*` (`__init__.py`, `models.py`, `money.py`, `resolution.py`, `commission.py`, `reconcile.py`) and `backend/tests/test_engine_*.py`.
 Owner: Person C.
-Verify: pytest (incl. demo case).
+Verify: `python -m unittest discover -s backend/tests -v` — PASS (25/25 incl. demo case); `python -m compileall -q backend/app/engine backend/tests` — PASS. (`uv`/`pytest`/`ruff`/`mypy` are not installed locally; tests use stdlib `unittest.TestCase`, compatible with `pytest`).
+Notes: Decoupled from Person B via immutable stdlib dataclass contracts in `app/engine/models.py`. Sliding-scale loss-ratio formula remains TBD per `docs/OPEN_QUESTIONS.md` and raises `CommissionFormulaNotConfiguredError` (mapped to `ReconciliationStatus.UNABLE_TO_DETERMINE`).
 
 ### Phase 5 — Exceptions & Query Drafts
 
