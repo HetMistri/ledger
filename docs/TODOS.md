@@ -17,11 +17,11 @@ Each person owns a slice. Dependencies: C needs B; D needs A, B, C; E (frontend)
 
 ## Person C — Deterministic Engine
 
-- C1: money utilities: integer paise arithmetic helpers.
-- C2: version resolution algorithm + addenda override precedence.
-- C3: commission calculation from active clause version + addenda; sliding-scale loss ratio - formula TBD per open questions.
-- C4: reconciliation engine: compare computed vs stated; emit ReconciliationResult with citations.
-- C5: demo case test: 32.5% stated vs 30% required → 25,000,000 paise (250,000 INR) overcharge with clause citation.
+- [x] C1: money utilities: integer paise and basis-point arithmetic helpers (`backend/app/engine/money.py`; zero floats, rejects `float`/`bool`, strict rounding modes, comma/currency validation).
+- [x] C2: version resolution algorithm + addenda override precedence (`backend/app/engine/resolution.py`; ADR-002 exact algorithm, inclusive boundary dates, plain `date` validation, inactive rule exclusion, tie detection, override & additive merge, citations).
+- [x] C3: commission calculation from active clause version + addenda (`backend/app/engine/commission.py`; layer-by-layer addendum precedence, exact integer paise math; sliding-scale loss ratio formula remains TBD per `docs/OPEN_QUESTIONS.md` and raises `CommissionFormulaNotConfiguredError`).
+- [x] C4: reconciliation engine: compare computed vs stated; emit `ReconciliationResult` with citations (`backend/app/engine/reconcile.py`, `backend/app/engine/models.py`, `backend/app/engine/__init__.py`; all 5 statuses per AGENTS.md §10, deterministic SHA-256 ID).
+- [x] C5: demo case test: 32.5% stated vs 30% required → 25,000,000 paise (250,000 INR) overcharge with overriding addendum + base clause citations (`backend/tests/test_engine_*.py`; 25/25 `unittest` tests PASS).
 
 ## Person D — API, Exceptions, Query Drafts, Docs
 
@@ -31,8 +31,8 @@ Each person owns a slice. Dependencies: C needs B; D needs A, B, C; E (frontend)
 
 ## Person E — Frontend
 
-- E1: Frontend scaffold (files: frontend/package.json, frontend/vite.config.ts, frontend/tsconfig.json, frontend/index.html, frontend/.env.example; deps: Phase 6; done when `npm run build` succeeds).
-- E2: API client & types (files: frontend/src/api/client.ts, frontend/src/api/endpoints.ts, frontend/src/types/api.ts; deps: E1; done when `tsc --noEmit` clean).
-- E3: Data layer (files: frontend/src/lib/queryClient.ts, frontend/src/hooks/*; deps: E2).
-- E4: Screens (files: frontend/src/pages/*: Dashboard, Rule Management, Reconciliation Results, Exceptions & Query Drafts, DemoPanel; deps: E3).
-- E5: Components + format (files: frontend/src/components/*, frontend/src/lib/format.ts; deps: E3).
+- [x] E1: Frontend scaffold (completed on branch `feat/person-e-frontend`, commit `8bfaf54`: frontend/package.json, frontend/vite.config.ts, frontend/tsconfig.json, frontend/tsconfig.app.json, frontend/index.html, frontend/.env.example; installed `react-router` and `@tanstack/react-query`; verified `/v1` proxy, `"strict": true`, and `npm run build`).
+- [x] E2: API client & types (completed on branch `feat/person-e-frontend`, commit `8bfaf54`: frontend/src/api/client.ts, frontend/src/api/endpoints.ts, frontend/src/types/api.ts; verified `tsc --noEmit` clean; covers the 9 documented endpoints with duplicate `/v1` guard).
+- [x] E3: Data layer (completed on branch `feat/person-e-frontend`, commit `8bfaf54`: frontend/src/lib/queryClient.ts, frontend/src/lib/workspaceContext.ts, frontend/src/lib/workspaceStore.tsx, frontend/src/lib/demoFixture.ts, frontend/src/hooks/useTreatyLedger.ts, frontend/src/hooks/useTheme.ts, frontend/src/hooks/index.ts; stale-while-revalidate enabled).
+- [x] E4: Screens (completed on branch `feat/person-e-frontend`, commit `8bfaf54`: frontend/src/pages/Dashboard.tsx, frontend/src/pages/RuleManagement.tsx, frontend/src/pages/ReconciliationResults.tsx, frontend/src/pages/ExceptionsQueryDrafts.tsx, frontend/src/pages/DemoPanel.tsx, frontend/src/pages/index.ts, frontend/src/App.tsx, frontend/src/main.tsx; verified `npm run build` and `oxlint`).
+- [x] E5: Components + format + theming (completed on branch `feat/person-e-frontend`, commit `8bfaf54`: frontend/src/components/*, frontend/src/lib/format.ts, frontend/src/styles/tokens.css, frontend/src/styles/themes.css, frontend/src/styles/components.css, frontend/src/index.css; pure integer/BigInt paise and bps arithmetic verified via assertions).
