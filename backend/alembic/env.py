@@ -9,11 +9,7 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from app.db import models  # noqa: F401
-from app.db.base import Base
-from app.exceptions import models as exception_models  # noqa: F401
+from app.rules.models import Base
 
 config = context.config
 

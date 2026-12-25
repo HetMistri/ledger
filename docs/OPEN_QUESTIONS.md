@@ -10,7 +10,7 @@ Resolved (MVP) — approved by project owner on 2026-12-25. Statement JSON: `sta
 Resolved (MVP scope) — approved 2026-12-25: reference-only ingestion (accession/filing metadata + SHA-256 checksum), zero external network calls. Live EDGAR retrieval remains deferred.
 
 ### LLM provider and prompt design (MVP: provider-agnostic client)
-Open — pending final approval (see ADR-001).
+Resolved — provider-agnostic interface. The LLM client accepts any provider via configuration (provider, API key, base URL, model) at runtime; not locked to a single vendor. Prompt templates defined per extraction type (clause, addendum, statement).
 
 ### Auth model (roles analyst/admin for the endpoint permission assumptions)
 Resolved (MVP) — approved 2026-12-25 (ADR-006 Accepted): `TL_AUTH_MODE=local|bearer`; single `AuthContext` dependency; static `analyst`/`admin` tokens compared with `hmac.compare_digest`; deny-by-default `401`/`403` in bearer mode; non-PII `actor_id`; `/` and `/health` unauthenticated. Real user identity / SSO / PII-bearing auth remains Open.
