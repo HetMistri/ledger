@@ -171,17 +171,17 @@ def resolve_clause(
     # Detect unresolvable ties on all three ADR-002 precedence keys.
     seen_keys: dict[tuple[date, int, int], AddendumRecord] = {}
     for addendum in active_addenda:
-        key = _addendum_precedence_key(addendum)
-        if key in seen_keys:
-            other = seen_keys[key]
+        precedence = _addendum_precedence_key(addendum)
+        if precedence in seen_keys:
+            other = seen_keys[precedence]
             raise AmbiguousResolutionError(
                 f"Ambiguous addendum precedence for contract '{target_contract}', "
                 f"target clause '{target_clause}' on {resolution_date.isoformat()}: "
                 f"'{other.addendum_code}' and '{addendum.addendum_code}' tie on "
-                f"(effective_from={key[0].isoformat()}, version_number={key[1]}, "
-                f"source_order={key[2]})."
+                f"(effective_from={precedence[0].isoformat()}, "
+                f"version_number={precedence[1]}, source_order={precedence[2]})."
             )
-        seen_keys[key] = addendum
+        seen_keys[precedence] = addendum
 
     # Ascending order so higher-precedence addenda override earlier ones.
     ordered_addenda = tuple(sorted(active_addenda, key=_addendum_precedence_key))

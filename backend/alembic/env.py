@@ -6,7 +6,10 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
-from app.rules.models import Base
+from app.db.base import Base
+from app.exceptions import models as _exceptions  # noqa: F401
+from app.reconciliation import models as _reconciliation  # noqa: F401
+from app.rules import models as _rules  # noqa: F401
 
 config = context.config
 

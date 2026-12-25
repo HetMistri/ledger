@@ -61,7 +61,13 @@ class PrivateBlobStore:
                 os.chmod(temp_path, _PRIVATE_FILE_MODE)
             except OSError:
                 pass
-            os.replace(temp_path, target)
+            try:
+                os.replace(temp_path, target)
+            except PermissionError:
+                # Windows refuses to replace a file that another request has open.
+                if not target.exists() or sha256_hex(target.read_bytes()) != checksum:
+                    raise
+                temp_path.unlink(missing_ok=True)
         except BaseException:
             temp_path.unlink(missing_ok=True)
             raise

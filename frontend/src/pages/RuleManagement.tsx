@@ -21,7 +21,7 @@ import {
 } from '../hooks/index.ts'
 import { formatDate } from '../lib/format.ts'
 import { useWorkspace } from '../lib/workspaceContext.ts'
-import type { ExtractionDraftRead, RuleVersionRead } from '../types/api.ts'
+import { MAX_ID_LENGTH, type ExtractionDraftRead, type RuleVersionRead } from '../types/api.ts'
 
 export function RuleManagement() {
   const { extractions, ruleVersions, treaties } = useWorkspace()
@@ -37,12 +37,14 @@ export function RuleManagement() {
     JSON.stringify(
       {
         contract_code: 'TL-DEMO-TREATY',
-        node_kind: 'addendum',
-        clause_code: 'ADD-2026-02',
+        draft_type: 'addendum',
+        addendum_code: 'ADD-2026-02',
         target_clause_code: 'COMM-SLIDING-01',
-        version_number: 2,
+        version: 2,
         effective_from: '2026-01-01',
-        override_commission_bps: 3000,
+        source_order: 1,
+        content: { commission_bps: 3000 },
+        source_text: 'Synthetic addendum: ceding commission is 30%.',
       },
       null,
       2,
@@ -51,7 +53,7 @@ export function RuleManagement() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
 
   // Explicit confirmation modals
-  const [versionToActivate, setVersionToActivate] = useState<RuleVersionRead | null>(null)
+  const [versionToActivate, setVersionToActivate] = useState<string | null>(null)
   const [activateVersionInput, setActivateVersionInput] = useState('')
   const [draftDecisionTarget, setDraftDecisionTarget] = useState<{
     draft: ExtractionDraftRead
@@ -135,7 +137,7 @@ export function RuleManagement() {
 
   const confirmActivation = () => {
     if (!versionToActivate) return
-    activateRuleVersion.mutate(versionToActivate.id, {
+    activateRuleVersion.mutate(versionToActivate, {
       onSuccess: (res) => {
         pushToast({
           tone: 'success',
@@ -158,13 +160,7 @@ export function RuleManagement() {
     event.preventDefault()
     const id = activateVersionInput.trim()
     if (!id) return
-    setVersionToActivate({
-      id,
-      contract_code: 'Pending server confirmation',
-      version_number: 0,
-      status: 'inactive',
-      activated_at: null,
-    })
+    setVersionToActivate(id)
   }
 
   const draftColumns: TableColumn<ExtractionDraftRead>[] = [
@@ -172,8 +168,10 @@ export function RuleManagement() {
       key: 'id',
       header: 'Draft',
       render: (row) => {
-        const clauseCode = typeof row.payload.clause_code === 'string' ? row.payload.clause_code : null
-        const nodeKind = typeof row.payload.node_kind === 'string' ? row.payload.node_kind : 'draft'
+        const code = row.payload.addendum_code ?? row.payload.clause_code
+        const clauseCode = typeof code === 'string' ? code : null
+        const nodeKind =
+          typeof row.payload.draft_type === 'string' ? row.payload.draft_type : 'draft'
         return (
           <div className="stack-sm" style={{ gap: 2 }}>
             <div className="row" style={{ gap: 6 }}>
@@ -192,12 +190,9 @@ export function RuleManagement() {
       header: 'Payload Summary',
       render: (row) => {
         const effFrom = typeof row.payload.effective_from === 'string' ? row.payload.effective_from : null
+        const content = row.payload.content as Record<string, unknown> | undefined
         const rateBps =
-          typeof row.payload.override_commission_bps === 'number'
-            ? row.payload.override_commission_bps
-            : typeof row.payload.base_commission_bps === 'number'
-              ? row.payload.base_commission_bps
-              : null
+          typeof content?.commission_bps === 'number' ? content.commission_bps : null
         return (
           <span className="tabular" style={{ fontSize: '0.8125rem' }}>
             {effFrom ? `from ${formatDate(effFrom)}` : '—'}
@@ -216,6 +211,15 @@ export function RuleManagement() {
       header: 'Decision',
       align: 'right',
       render: (row) => {
+        const versionId = row.rule_version_id
+        const isActive = ruleVersions.some((v) => v.id === versionId && v.status === 'active')
+        if (versionId && !isActive) {
+          return (
+            <Button size="sm" variant="primary" onClick={() => setVersionToActivate(versionId)}>
+              Activate Rule…
+            </Button>
+          )
+        }
         if (row.status !== 'pending') {
           return (
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -285,7 +289,7 @@ export function RuleManagement() {
           )
         }
         return (
-          <Button size="sm" variant="primary" onClick={() => setVersionToActivate(row)}>
+          <Button size="sm" variant="primary" onClick={() => setVersionToActivate(row.id)}>
             Activate Version
           </Button>
         )
@@ -312,8 +316,7 @@ export function RuleManagement() {
         <span>
           <strong>Backend authority (ADR-003 &amp; ADR-006):</strong> The server enforces that all
           contained extraction drafts are approved before activation and rejects non-admin activation
-          requests with HTTP <code>403</code>. Person B service ports return <code>501</code> until
-          wired.
+          requests with HTTP <code>403</code>.
         </span>
       </div>
 
@@ -353,8 +356,9 @@ export function RuleManagement() {
           <div style={{ flex: 1, minWidth: 220 }}>
             <Input
               label="Activate Rule Version by ID"
-              placeholder="e.g. rv-demo-v2"
+              placeholder="rule version UUID"
               value={activateVersionInput}
+              maxLength={MAX_ID_LENGTH}
               onChange={(e) => setActivateVersionInput(e.target.value)}
             />
           </div>
@@ -396,6 +400,7 @@ export function RuleManagement() {
             label="Raw Document ID"
             placeholder="e.g. raw-demo-treaty-001"
             value={rawDocumentId}
+            maxLength={MAX_ID_LENGTH}
             onChange={(e) => setRawDocumentId(e.target.value)}
             error={formErrors.rawDocumentId}
             required
@@ -480,7 +485,7 @@ export function RuleManagement() {
           <div className="stack">
             <p>
               Explicitly activate rule version{' '}
-              <strong className="mono">{versionToActivate.id}</strong>?
+              <strong className="mono">{versionToActivate}</strong>?
             </p>
             {activateRuleVersion.isError && (
               <ErrorState error={activateRuleVersion.error} title="Activation failed" />

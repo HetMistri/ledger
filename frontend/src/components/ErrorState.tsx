@@ -19,7 +19,7 @@ export function ErrorState({ error, title, onRetry }: ErrorStateProps) {
         ? 'Sign-in required'
         : 'Access denied'
       : isNotImplemented
-        ? 'Backend service not wired yet (501)'
+        ? 'Service unavailable (501)'
         : 'Unable to load data')
 
   const message =
@@ -58,8 +58,8 @@ export function ErrorState({ error, title, onRetry }: ErrorStateProps) {
         )}
         {isNotImplemented && (
           <span style={{ fontSize: '0.75rem' }}>
-            Per ADR-006, Person B/C service ports return HTTP <code>501</code> until wired into
-            FastAPI. You can still preview the full flow in Demo Mode.
+            The server reports this service as unavailable. You can still preview the flow in Demo
+            Mode.
           </span>
         )}
       </div>

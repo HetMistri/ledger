@@ -14,11 +14,7 @@ Notes on the approved contract vs. PostgreSQL reality:
   ``UUID`` primary keys they reference (``rule_version_id``,
   ``source_extraction_draft_id``). PostgreSQL does not implicitly cast text to
   uuid, so using ``String`` for FK columns would cause FK DDL to fail.
-* ``source_document_id`` is typed as ``UUID(as_uuid=True)`` but deliberately has
-  NO foreign key constraint: ``raw_documents`` (Phase 1) stores its primary key
-  as ``String(36)``. The type mismatch would block FK DDL, so the FK should be
-  added only after the column and the ``raw_documents.id`` type are aligned by
-  an approved migration.
+* ``source_document_id`` is ``String(36)`` to match ``raw_documents.id``.
 """
 
 import uuid
@@ -38,6 +34,7 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.db.models import RawDocument  # noqa: F401 - FK target
 
 
 class ExtractionDraft(Base):
@@ -53,13 +50,8 @@ class ExtractionDraft(Base):
     contract_code: Mapped[str] = mapped_column(String, index=True, nullable=False)
     draft_type: Mapped[str] = mapped_column(String, nullable=False)
     extraction_payload: Mapped[dict] = mapped_column(JSON, nullable=False)
-    source_document_id: Mapped[uuid.UUID] = mapped_column(
-        PG_UUID(as_uuid=True), nullable=False,
-        # raw_documents exists (Phase 1, Alembic revision 0001_initial_schema)
-        # but its id is String(36), while this column is UUID(as_uuid=True).
-        # The type mismatch would make an FK DDL fail, so no ForeignKey is
-        # declared here; add one only after both sides are aligned by an
-        # approved migration.
+    source_document_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("raw_documents.id", ondelete="RESTRICT"), nullable=False
     )
     status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
     approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -107,6 +99,8 @@ class RuleVersion(Base):
         PG_UUID(as_uuid=True), ForeignKey("extraction_drafts.id"), nullable=False
     )
     is_active: Mapped[bool] = mapped_column(nullable=False, default=False)
+    activated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    activated_by: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
     )
@@ -163,6 +157,7 @@ class AddendumNode(Base):
     rule_version_id: Mapped[uuid.UUID] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("rule_versions.id"), index=True, nullable=False
     )
+    addendum_code: Mapped[str] = mapped_column(String, nullable=False)
     target_clause_code: Mapped[str] = mapped_column(
         String, index=True, nullable=False
     )

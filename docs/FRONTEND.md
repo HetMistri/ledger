@@ -132,7 +132,7 @@ Verification status (aligned with accepted ADR-006 on `origin/feat/person-d-api-
 - `oxlint` (`npm run lint`) — PASS (0 warnings, 0 errors across 36 files)
 - `tsc -b && vite build` (`npm run build`) — PASS
 - Integer paise/bps formatting & ADR-006 client error-envelope assertions — PASS
-- Live end-to-end calls against running FastAPI server await merging A/D into one branch (Person B/C ports return HTTP `501` until wired).
+- Live end-to-end calls run against the FastAPI server through the Vite `/v1` proxy.
 
 ## Non-Goals
 

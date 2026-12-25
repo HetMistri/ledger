@@ -1,14 +1,9 @@
-"""Service layer for the TreatyLedger rule graph.
+"""Approval gate and rule version activation (ADR-002, ADR-003).
 
-Implements the extraction-draft approval state machine and RuleVersion
-activation with precondition checks, per ADR-003 (Approval Gate) and
-ADR-002 (Version Resolution).
+    pending  -> approved | rejected    (both terminal)
 
-Approval state machine (ExtractionDraft):
-    pending  -> approved : allowed (human actor); terminal
-    pending  -> rejected : allowed (human actor); terminal
-    approved -> any      : BLOCKED (terminal)
-    rejected -> any      : BLOCKED (terminal)
+Approving a clause or addendum draft creates an *inactive* rule version holding
+that one node. Activation is a separate, explicit step.
 """
 
 from __future__ import annotations
@@ -17,230 +12,171 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
-from app.rules.models import (
-    AddendumNode,
-    ClauseNode,
-    ExtractionDraft,
-    RuleVersion,
-)
-from app.rules.schemas import (
-    ApprovalTransitionResponse,
-    RuleVersionActivateResponse,
-    RuleVersionRead,
-)
+from app.api.errors import ApiError
+from app.extraction.service import draft_to_dict
+from app.rules.models import AddendumNode, ClauseNode, ExtractionDraft, RuleVersion
+
+
+def _parse_id(value: str, label: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(value)
+    except ValueError:
+        raise ApiError(f"{label} not found", status_code=404, code="not_found") from None
+
+
+def _conflict(message: str) -> ApiError:
+    return ApiError(message, status_code=409, code="conflict")
+
+
+def _windows_overlap(a: Any, b: Any) -> bool:
+    return (a.effective_to is None or a.effective_to >= b.effective_from) and (
+        b.effective_to is None or b.effective_to >= a.effective_from
+    )
 
 
 class RulesService:
-    """Service implementing the rule-graph approval state machine."""
+    def __init__(self, session: Session) -> None:
+        self.session = session
 
-    async def approve_extraction_draft(
-        self,
-        extraction_id: str | uuid.UUID,
-        approved_by: str,
-        session: AsyncSession,
-    ) -> ApprovalTransitionResponse:
-        """Transition a pending draft to ``approved`` (terminal)."""
-        draft = await self._get_draft(extraction_id, session)
+    def decide_extraction(
+        self, *, extraction_id: str, decision: str, actor_id: str
+    ) -> dict[str, Any]:
+        draft = self.session.get(
+            ExtractionDraft, _parse_id(extraction_id, "extraction draft"), with_for_update=True
+        )
+        if draft is None:
+            raise ApiError("extraction draft not found", status_code=404, code="not_found")
         if draft.status != "pending":
-            raise ValueError(
-                f"Cannot approve extraction draft in status {draft.status!r}; "
-                "only 'pending' drafts may be approved."
-            )
+            raise _conflict(f"extraction draft is already {draft.status}")
 
-        previous = draft.status
-        draft.status = "approved"
-        draft.approved_at = datetime.now(UTC)
-        draft.approved_by = approved_by
-        await session.flush()
-        await session.refresh(draft)
+        now = datetime.now(UTC).replace(tzinfo=None)
+        rule_version_id = None
+        if decision == "approve":
+            draft.status = "approved"
+            draft.approved_at = now
+            draft.approved_by = actor_id
+            if draft.draft_type != "statement":
+                rule_version_id = str(self._promote(draft).id)
+        else:
+            draft.status = "rejected"
+            draft.rejected_at = now
+        self.session.commit()
+        self.session.refresh(draft)
+        return draft_to_dict(draft, rule_version_id)
 
-        return ApprovalTransitionResponse(
-            extraction_id=draft.id,
-            previous_status=previous,
-            new_status="approved",
-            message="Extraction draft approved.",
-        )
-
-    async def reject_extraction_draft(
-        self,
-        extraction_id: str | uuid.UUID,
-        rejection_reason: str,
-        session: AsyncSession,
-    ) -> ApprovalTransitionResponse:
-        """Transition a pending draft to ``rejected`` (terminal)."""
-        draft = await self._get_draft(extraction_id, session)
-        if draft.status != "pending":
-            raise ValueError(
-                f"Cannot reject extraction draft in status {draft.status!r}; "
-                "only 'pending' drafts may be rejected."
-            )
-
-        previous = draft.status
-        draft.status = "rejected"
-        draft.rejected_at = datetime.now(UTC)
-        draft.rejection_reason = rejection_reason
-        await session.flush()
-        await session.refresh(draft)
-
-        return ApprovalTransitionResponse(
-            extraction_id=draft.id,
-            previous_status=previous,
-            new_status="rejected",
-            message="Extraction draft rejected.",
-        )
-
-    async def promote_to_rule_version(
-        self,
-        extraction_id: str | uuid.UUID,
-        session: AsyncSession,
-    ) -> RuleVersionRead:
-        """Create a RuleVersion from an approved extraction draft."""
-        draft = await self._get_draft(extraction_id, session)
-        if draft.status != "approved":
-            raise ValueError(
-                "Cannot promote extraction draft to a rule version unless it "
-                f"is 'approved' (current status: {draft.status!r})."
-            )
-
-        payload: dict[str, Any] = draft.extraction_payload or {}
-        draft_type = draft.draft_type
-
-        version_number = int(payload.get("version", 1))
-        effective_from_raw = payload.get("effective_from")
-        effective_from = (
-            date.fromisoformat(effective_from_raw)
-            if isinstance(effective_from_raw, str)
-            else (effective_from_raw or date.today())
-        )
-        effective_to_raw = payload.get("effective_to")
+    def _promote(self, draft: ExtractionDraft) -> RuleVersion:
+        payload = draft.extraction_payload
+        effective_from = date.fromisoformat(payload["effective_from"])
         effective_to = (
-            date.fromisoformat(effective_to_raw)
-            if isinstance(effective_to_raw, str)
-            else effective_to_raw
+            date.fromisoformat(payload["effective_to"]) if payload.get("effective_to") else None
         )
-
-        rule_version = RuleVersion(
+        if effective_to is not None and effective_to < effective_from:
+            raise _conflict("effective_to precedes effective_from")
+        self._lock_contract(draft.contract_code)
+        latest = self.session.scalar(
+            select(func.max(RuleVersion.version_number)).where(
+                RuleVersion.contract_code == draft.contract_code
+            )
+        )
+        version = RuleVersion(
+            id=uuid.uuid4(),
             contract_code=draft.contract_code,
-            version_number=version_number,
+            version_number=(latest or 0) + 1,
             effective_from=effective_from,
             effective_to=effective_to,
             source_extraction_draft_id=draft.id,
             is_active=False,
         )
-        session.add(rule_version)
-        await session.flush()
-        await session.refresh(rule_version)
+        self.session.add(version)
+        self.session.flush()
 
-        # Create child nodes based on draft type.
-        if draft_type == "clause":
-            clause = ClauseNode(
-                rule_version_id=rule_version.id,
-                clause_code=str(payload.get("clause_code", "")),
-                version=int(payload.get("version", 1)),
-                content=payload.get("content", {}) or {},
-                effective_from=effective_from,
-                effective_to=effective_to,
-            )
-            session.add(clause)
-        elif draft_type == "addendum":
-            addendum = AddendumNode(
-                rule_version_id=rule_version.id,
-                target_clause_code=str(payload.get("target_clause_code", "")),
-                version=int(payload.get("version", 1)),
-                source_order=int(payload.get("source_order", 0)),
-                content=payload.get("content", {}) or {},
-                effective_from=effective_from,
-                effective_to=effective_to,
-            )
-            session.add(addendum)
-
-        await session.flush()
-        await session.refresh(rule_version)
-        return RuleVersionRead.model_validate(rule_version)
-
-    async def activate_rule_version(
-        self,
-        version_id: str | uuid.UUID,
-        session: AsyncSession,
-    ) -> RuleVersionActivateResponse:
-        """Activate a rule version after verifying all related drafts approved."""
-        vid = (
-            version_id
-            if isinstance(version_id, uuid.UUID)
-            else uuid.UUID(str(version_id))
-        )
-        rule_version = await session.get(RuleVersion, vid)
-        if rule_version is None:
-            raise ValueError(f"RuleVersion not found: {vid}")
-
-        # Precondition: every extraction draft for this contract must be
-        # approved (no pending or rejected drafts).
-        stmt = select(ExtractionDraft).where(
-            ExtractionDraft.contract_code == rule_version.contract_code
-        )
-        result = await session.execute(stmt)
-        drafts = result.scalars().all()
-        for draft in drafts:
-            if draft.status != "approved":
-                raise ValueError(
-                    "Activation blocked: extraction draft "
-                    f"{draft.id} is in status {draft.status!r}; "
-                    "all related drafts must be 'approved'."
+        common = {
+            "rule_version_id": version.id,
+            "version": payload["version"],
+            "content": payload["content"],
+            "effective_from": effective_from,
+            "effective_to": effective_to,
+        }
+        if draft.draft_type == "clause":
+            self.session.add(ClauseNode(clause_code=payload["clause_code"], **common))
+        else:
+            self.session.add(
+                AddendumNode(
+                    addendum_code=payload.get("addendum_code") or f"ADD-{str(draft.id)[:8]}",
+                    target_clause_code=payload["target_clause_code"],
+                    source_order=payload["source_order"],
+                    **common,
                 )
-
-        # Deactivate any previously active rule version for the same contract.
-        await session.execute(
-            update(RuleVersion)
-            .where(
-                RuleVersion.contract_code == rule_version.contract_code,
-                RuleVersion.is_active.is_(True),
-                RuleVersion.id != rule_version.id,
             )
-            .values(is_active=False)
-        )
+        return version
 
-        rule_version.is_active = True
-        await session.flush()
-        await session.refresh(rule_version)
+    def _lock_contract(self, contract_code: str) -> None:
+        """Serialise version numbering for one contract until the commit."""
+        # A new contract has no rows to lock. SQLite already allows one writer.
+        if self.session.get_bind().dialect.name == "postgresql":
+            self.session.execute(
+                select(func.pg_advisory_xact_lock(func.hashtext(contract_code)))
+            )
 
-        return RuleVersionActivateResponse(
-            version_id=rule_version.id,
-            is_active=True,
-            message="Rule version activated.",
-        )
-
-    async def get_active_rule_version(
-        self,
-        contract_code: str,
-        session: AsyncSession,
-    ) -> RuleVersionRead | None:
-        """Return the currently active rule version for a contract, if any."""
-        stmt = (
+    def activate(self, *, version_id: str, actor_id: str) -> dict[str, Any]:
+        vid = _parse_id(version_id, "rule version")
+        version = self.session.get(RuleVersion, vid)
+        if version is None:
+            raise ApiError("rule version not found", status_code=404, code="not_found")
+        # Lock the contract's versions so concurrent activations are serialised.
+        self.session.scalars(
             select(RuleVersion)
-            .where(
-                RuleVersion.contract_code == contract_code,
-                RuleVersion.is_active.is_(True),
-            )
-            .limit(1)
-        )
-        result = await session.execute(stmt)
-        rv = result.scalar_one_or_none()
-        if rv is None:
-            return None
-        return RuleVersionRead.model_validate(rv)
+            .where(RuleVersion.contract_code == version.contract_code)
+            .with_for_update()
+        ).all()
+        self.session.refresh(version)
 
-    async def _get_draft(
-        self, extraction_id: str | uuid.UUID, session: AsyncSession
-    ) -> ExtractionDraft:
-        eid = (
-            extraction_id
-            if isinstance(extraction_id, uuid.UUID)
-            else uuid.UUID(str(extraction_id))
+        if not version.is_active:
+            draft = self.session.get(ExtractionDraft, version.source_extraction_draft_id)
+            if draft is None or draft.status != "approved":
+                raise _conflict("activation requires an approved extraction draft")
+            self._reject_tie(version)
+            version.is_active = True
+            version.activated_at = datetime.now(UTC).replace(tzinfo=None)
+            version.activated_by = actor_id
+            self.session.commit()
+            self.session.refresh(version)
+
+        return {
+            "id": str(version.id),
+            "contract_code": version.contract_code,
+            "version_number": version.version_number,
+            "status": "active",
+            "activated_at": version.activated_at.isoformat() if version.activated_at else None,
+        }
+
+    def _reject_tie(self, version: RuleVersion) -> None:
+        """Refuse an activation that would make ADR-002 resolution ambiguous."""
+        active = select(RuleVersion.id).where(
+            RuleVersion.contract_code == version.contract_code, RuleVersion.is_active.is_(True)
         )
-        draft = await session.get(ExtractionDraft, eid)
-        if draft is None:
-            raise ValueError(f"ExtractionDraft not found: {eid}")
-        return draft
+        for clause in version.clauses:
+            others = self.session.scalars(
+                select(ClauseNode).where(
+                    ClauseNode.rule_version_id.in_(active),
+                    ClauseNode.clause_code == clause.clause_code,
+                    ClauseNode.version == clause.version,
+                )
+            )
+            if any(_windows_overlap(clause, other) for other in others):
+                raise _conflict("an active clause with the same code and version already exists")
+        for addendum in version.addenda:
+            others_addenda = self.session.scalars(
+                select(AddendumNode).where(
+                    AddendumNode.rule_version_id.in_(active),
+                    AddendumNode.target_clause_code == addendum.target_clause_code,
+                    AddendumNode.effective_from == addendum.effective_from,
+                    AddendumNode.version == addendum.version,
+                    AddendumNode.source_order == addendum.source_order,
+                )
+            )
+            if others_addenda.first() is not None:
+                raise _conflict("an active addendum with the same precedence already exists")

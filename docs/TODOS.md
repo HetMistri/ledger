@@ -40,7 +40,7 @@ Status: DONE — Deliverables: 5/5 (C1, C2, C3, C4, C5).
 
 Phase ownership: Phases 1, 5, and 6 for build tasks; D3 is cross-cutting documentation spanning those phases.
 
-Status: PARTIAL — Deliverables: 2/3 (D1 partial; D2, D3 complete). Phase 1 complete; Phase 5 complete; Phase 6 partial (4 of 9 endpoints live; 5 return `501 service_not_available`; full demo run pending).
+Status: DONE — Deliverables: 3/3 (D1, D2, D3). All 9 endpoints live; demo flow verified.
 
 - D1: FastAPI app skeleton, settings, routing; endpoints: POST /v1/treaties, POST /v1/statements, POST /v1/rules/extractions, POST /v1/rules/approvals/{extraction_id}, POST /v1/rule-versions/{version_id}/activate, POST /v1/reconcile, GET /v1/reconcile/{reconciliation_id}, POST /v1/exceptions, POST /v1/query-drafts. — Phases 1 and 6 (D1a–D1c Phase 1; D1d–D1e Phase 6)
 - D2: exception agent: on discrepancy create Exception and draft formal query to cedant. — Phase 5 (D2a–D2c); endpoint contracts feed Phase 6 (D1d)
@@ -103,9 +103,9 @@ Each phase has one owner. Task IDs below map to the per-person lists above; sub-
 ### Phase 6 — API Integration & Demo — Owner: Person D
 
 - D1: FastAPI app skeleton, settings, routing (reuse from Phase 1) → app/api/
-- D1d: Endpoint contracts for all 9 endpoints: POST /v1/treaties, POST /v1/statements, POST /v1/rules/extractions, POST /v1/rules/approvals/{extraction_id}, POST /v1/rule-versions/{version_id}/activate, POST /v1/reconcile, GET /v1/reconcile/{reconciliation_id}, POST /v1/exceptions, POST /v1/query-drafts → app/api/routes.py (Phase 6 partial: 4 of 9 endpoints live; 5 return `501 service_not_available`)
-- D1e: Integration tests → tests/api/test_api.py; full demo run pending
-- Verification: pytest — 127 passed; 4 of 9 endpoints live; 5 return `501 service_not_available`; full demo run pending
+- D1d: Endpoint contracts for all 9 endpoints: POST /v1/treaties, POST /v1/statements, POST /v1/rules/extractions, POST /v1/rules/approvals/{extraction_id}, POST /v1/rule-versions/{version_id}/activate, POST /v1/reconcile, GET /v1/reconcile/{reconciliation_id}, POST /v1/exceptions, POST /v1/query-drafts → app/api/routes.py
+- D1e: Integration tests → tests/api/test_api.py, tests/api/test_rule_flow.py
+- Verification: pytest — 173 passed, 1 skipped (PostgreSQL); 171 passed, 3 skipped (SQLite); demo flow run in the browser
 
 ### Phase 7 — Frontend scaffold — Owner: Person E
 
@@ -139,12 +139,12 @@ Each phase has one owner. Task IDs below map to the per-person lists above; sub-
 | 3 | Extraction & Rule Graph | Person B | DONE | 100% | app/extraction/, app/rules/ | B1–B3 complete; committed on branch `person-b-extraction-rule-graph`, merged via PR #3; pytest 127 passed |
 | 4 | Engine & Reconciliation | Person C | DONE | 100% | app/engine/ | 25/25 `unittest` PASS incl. demo case |
 | 5 | Exceptions & Query Drafts | Person D | DONE | 100% | app/exceptions/, alembic/versions/0002_exceptions_query_drafts.py | pytest 127 passed incl. demo overcharge (25,000,000 paise / 250,000 INR) |
-| 6 | API Integration & Demo | Person D | PARTIAL | ~67% (4 of 9 endpoints live; 5 return `501 service_not_available`) | app/api/, app/main.py | 4 of 9 endpoints live; 5 return `501 service_not_available`; full demo run pending; pytest 127 |
+| 6 | API Integration & Demo | Person D | DONE | 100% | app/api/, app/main.py, app/reconciliation/ | All 9 endpoints live; demo flow verified |
 | 7 | Frontend scaffold | Person E | DONE | 100% | frontend/package.json, frontend/vite.config.ts, frontend/tsconfig.json, frontend/index.html, frontend/.env.example | `npm run build` PASS |
 | 8 | Frontend API client & data layer | Person E | DONE | 100% | frontend/src/api/client.ts, frontend/src/api/endpoints.ts, frontend/src/types/api.ts, frontend/src/lib/queryClient.ts, frontend/src/hooks/* | `tsc --noEmit` PASS |
 | 9 | Frontend screens & components | Person E | DONE | 100% | frontend/src/pages/*, frontend/src/components/*, frontend/src/lib/format.ts | `oxlint` + `npm run build` PASS |
 
-Completion percentages: Phase 1 100%; Phases 2, 3, 4, 5, 7, 8, 9 100%; Phase 6 ~67% (4 of 9 API endpoints live; 5 return `501 service_not_available`; full demo run pending).
+All nine phases are complete.
 
 ### Per-Person Summary
 
@@ -153,29 +153,39 @@ Completion percentages: Phase 1 100%; Phases 2, 3, 4, 5, 7, 8, 9 100%; Phase 6 ~
 | Person A | Phase 2 | DONE | 3/3 (A1, A2, A3) |
 | Person B | Phase 3 | IMPLEMENTED | 3/3 (B1, B2, B3) |
 | Person C | Phase 4 | DONE | 5/5 (C1, C2, C3, C4, C5) |
-| Person D | Phases 1, 5, 6 | PARTIAL | 2/3 (D1 partial; D2, D3 complete) |
+| Person D | Phases 1, 5, 6 | DONE | 3/3 (D1, D2, D3) |
 | Person E | Phases 7, 8, 9 | DONE | 5/5 (E1, E2, E3, E4, E5) |
 
-Note: Person D's Phase 1 and Phase 5 are complete; Phase 6 is partial (4 of 9 endpoints live; 5 return `501 service_not_available`; full demo run pending).
+### Completed (branch `feat/complete-outstanding-tasks`, PR #10)
 
-### Outstanding / Follow-up
+Verified 2026-12-25: backend 173 passed, 1 skipped (PostgreSQL); 171 passed, 3 skipped (SQLite); ruff and mypy clean; frontend tests, lint and build pass.
 
-- Phase 6 partial: 4 of 9 API endpoints are live; 5 return `501 service_not_available`; the full end-to-end demo run is pending.
-- Audit findings (Person C/E tasks; audit APPROVED with 0 BLOCKER, 0 MAJOR; 5 MINOR, 2 NIT):
-  - E2-001: `parseRupeesToPaise` accepts malformed comma placement (should reject).
-  - E2-002: frontend API request types omit backend `maxLength=36` constraints on some ID fields.
-  - E3-001: demo fixture query-draft wording and discrepancy summary do not match backend deterministic generation.
-  - E4-001: discrepancy banner status derived only from commission difference, not actual discrepancy kind.
-  - E4-002: activation-by-ID form fabricates a placeholder `RuleVersionRead`.
-  - E5-001: `formatPaise` docstring example does not match actual output.
-  - E5-002: `frontend/src/App.css` is unused.
-- Backend engine test gaps (minor, non-blocking): addenda effective-window exclusion tests; invalid window on non-matching records; zero-premium with loss>0; rate>10000 rejection test; missing clause path; non-integer paise inputs; `stated_premium_paise`/`stated_loss_paise` overrides.
-- Frontend has no automated tests (build/lint pass only).
-- Lint/type diagnostics: `ruff check .` reports 21 pre-existing errors (including 5 I001); `mypy app` reports 4 diagnostics in 3 files (non-blocking).
-- Coverage gap: no functional test imports `app.rules.models` directly; coverage is only indirect (for example, Alembic imports it via `alembic/env.py`). Recommended: add a smoke test or API coverage that imports/creates the rule graph with synthetic fixtures.
-- Sliding-scale commission formula: TBD per `docs/OPEN_QUESTIONS.md` — open question, pending final approval. The commission module raises `CommissionFormulaNotConfiguredError` when sliding-scale bands are requested without an approved formula spec.
-- Deferred async migration: `app/extraction/service.py` and `app/rules/service.py` use `AsyncSession`, while `app/db/session.py` provides a sync `Session`; full async wiring/migration is deferred. Documented as known scope boundary.
-- Schema gap: `backend/app/rules/models.py` deliberately has no FK on `source_document_id` because `raw_documents.id` is `String(36)` while the column is UUID; align the types in an approved migration before adding the FK.
+- [x] Extraction drafts, approval/rejection and rule version activation are stored in the database (previously placeholders).
+- [x] Reconciliation runs on the stored statement and active rules, and its results are stored (previously hardcoded).
+- [x] Migration `0004` adds reconciliation results and widens money columns to 64-bit.
+- [x] Frontend audit findings, engine test gaps and the type error are fixed.
+- [x] The Docker backend applies migrations on startup.
+
+### Errors found in testing and fixed
+
+- [x] A non-object `additive_fields` could be approved and then made every reconciliation for that contract fail with 500. Now rejected with 422 when the draft is created.
+- [x] Parallel approvals gave different rule versions the same version number. Numbering is now locked per contract on PostgreSQL.
+- [x] An out-of-range `version` or `source_order` returned 500. Now 422.
+- [x] Simultaneous identical submissions returned 500. They now return the stored record.
+- [x] `POST /v1/exceptions` accepted any amounts and reconciliation ID. Both are now checked against the stored result.
+
+### Open tasks and decisions
+
+- [ ] Sliding-scale commission formula: needs an approved specification (`docs/OPEN_QUESTIONS.md`). Such clauses reconcile as `unable_to_determine`.
+- [ ] ADR-002 and ADR-003 are implemented but still marked Proposed.
+- [ ] Confirm the per-contract lock used for version numbering (concurrency control is still an open question).
+- [ ] Confirm that an analyst, not only an admin, may approve drafts.
+- [ ] Confirm the `needs_review` rule: refused for passed results; an amount the engine could not compute is accepted as entered.
+- [ ] The same discrepancy can be raised as an exception more than once.
+- [ ] Add an endpoint to deactivate or supersede an active rule version.
+- [ ] Check commission against clause codes other than `COMM-SLIDING-01`.
+- [ ] Add frontend component tests (only formatting helpers are tested).
+- [ ] Run `start.sh` and `start.ps1`, and repeat the browser run after the latest changes.
 
 ### Dependency Chain
 

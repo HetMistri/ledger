@@ -2,7 +2,7 @@
 
 ## Overview
 
-Phase completion: Phase 1 COMPLETE (100%), Phase 2 DONE (100%), Phase 3 IMPLEMENTED (100%), Phase 4 DONE (100%), Phase 5 DONE (100%), Phase 6 PARTIAL (~67%; 4 of 9 API endpoints live and 5 returning `501 service_not_available`), Phases 7–9 DONE (100%). Phases 1–5 and 7–9 are complete; Phase 6 is partial and the full demo run is pending. Phases are sequential due to data dependencies: ingestion before extraction; rule graph before engine; engine before reconciliation and exceptions; API integration last. C needs B; D needs A, B, C; E (frontend) needs D (backend API); E4 (pages) and E5 (components) have disjoint write sets and may be parallel; docs last. All paths in this document are repository-root-relative. There is no `app/rule_graph/` directory; the rule graph lives in `backend/app/rules/` (models, schemas, service).
+Phase completion: Phases 1–9 complete. Phases are sequential due to data dependencies: ingestion before extraction; rule graph before engine; engine before reconciliation and exceptions; API integration last. C needs B; D needs A, B, C; E (frontend) needs D (backend API); E4 (pages) and E5 (components) have disjoint write sets and may be parallel; docs last. All paths in this document are repository-root-relative. There is no `app/rule_graph/` directory; the rule graph lives in `backend/app/rules/` (models, service).
 
 ## Phase Plan
 
@@ -13,7 +13,7 @@ Phase completion: Phase 1 COMPLETE (100%), Phase 2 DONE (100%), Phase 3 IMPLEMEN
 | Phase 3 — Extraction & Rule Graph | extraction package (prompt templates, provider-agnostic LLM client, Pydantic output schemas) and rule graph models (ExtractionDraft lifecycle, RuleVersion, ClauseNode, AddendumNode) | Person B | `backend/app/extraction/*`, `backend/app/rules/*` | Phase 1 | DONE — B3 migration `0002_rule_graph.py` merged via `0003_merge_heads`; Person B committed (PR #3); 127 passed; ruff pre-existing I001/UP017 diagnostics non-blocking |
 | Phase 4 — Engine & Reconciliation | money utilities, version resolution + addenda precedence, commission calculation, reconciliation engine, demo case test | Person C | `backend/app/engine/*`, `backend/tests/test_engine_*.py` | Phase 1, Phase 3 (decoupled via local dataclasses) | DONE — 25/25 `unittest` PASS; demo case included |
 | Phase 5 — Exceptions & Query Drafts | exception agent: on discrepancy create Exception and draft formal query to cedant | Person D | `backend/app/exceptions/*`, `backend/alembic/versions/0002_exceptions_query_drafts.py` | Phase 1, Phase 4 | DONE — pytest 127 passed; demo overcharge 25,000,000 paise / 250,000 INR verified |
-| Phase 6 — API Integration & Demo | FastAPI app skeleton, settings, routing; endpoints for treaties, statements, extractions, approvals, activation, reconciliation, exceptions, query drafts | Person D | `backend/app/api/*`, `backend/app/main.py`, `backend/app/config/settings.py`, `backend/app/db/session.py` | Phase 1, Phase 2, Phase 3, Phase 4, Phase 5 | PARTIAL (~67%) — 4 of 9 endpoints live; 5 return `501 service_not_available`; full demo pending; pytest 127 passed; Alembic offline upgrade passed; Ruff/mypy diagnostics |
+| Phase 6 — API Integration & Demo | FastAPI app skeleton, settings, routing; endpoints for treaties, statements, extractions, approvals, activation, reconciliation, exceptions, query drafts | Person D | `backend/app/api/*`, `backend/app/main.py`, `backend/app/config/settings.py`, `backend/app/db/session.py` | Phase 1, Phase 2, Phase 3, Phase 4, Phase 5 | DONE — all 9 endpoints live; demo run verified |
 | Phase 7 — Frontend scaffold | Scaffold React frontend: package.json, vite.config.ts, tsconfig.json, tsconfig.app.json, index.html, .env.example (verified /v1 proxy, `strict: true`, router & query deps) | Person E | `frontend/package.json`, `frontend/vite.config.ts`, `frontend/tsconfig.json`, `frontend/tsconfig.app.json`, `frontend/index.html`, `frontend/.env.example` | Phase 6 | DONE (`npm run build` PASS after clean `npm ci`) |
 | Phase 8 — Frontend API client & data layer | API client, endpoints, types, query client, session store, demo fixture, hooks | Person E | `frontend/src/api/client.ts`, `frontend/src/api/endpoints.ts`, `frontend/src/types/api.ts`, `frontend/src/lib/queryClient.ts`, `frontend/src/lib/workspaceContext.ts`, `frontend/src/lib/workspaceStore.tsx`, `frontend/src/lib/demoFixture.ts`, `frontend/src/hooks/*` | Phase 7 | DONE (`tsc --noEmit` PASS) |
 | Phase 9 — Frontend screens & components | Screens, components, integer paise/bps formatting, three-layer CSS theming | Person E | `frontend/src/pages/*`, `frontend/src/components/*`, `frontend/src/lib/format.ts`, `frontend/src/styles/*` | Phase 8 | DONE (`npm run lint` & `npm run build` PASS) |
@@ -46,7 +46,7 @@ Status: DONE.
 Files: `backend/app/extraction/*`, `backend/app/rules/` (models, schemas, service). There is no `backend/app/rule_graph/` directory.
 Owner: Person B.
 Verify: `cd backend && .venv/bin/python -m pytest -q` — 127 passed; `py_compile`/imports pass; `ruff` reports pre-existing `I001`/`UP017` diagnostics (non-blocking); `0002_rule_graph.py` merged via `0003_merge_heads`; Person B commit `c9833cc` and PR #3 merged.
-Notes: the extraction and rules services are async and require an `AsyncSession`, while `backend/app/db/session.py` yields a synchronous `Session`; they are not wired into the live API (501). See `docs/ARCHITECTURE.md` Risks.
+Notes: the services use the synchronous `Session` from `backend/app/db/session.py`.
 
 ### Phase 4 — Engine & Reconciliation
 
@@ -67,12 +67,12 @@ Verify: `cd backend && .venv/bin/python -m pytest -q` — 127 passed, including 
 
 ### Phase 6 — API Integration & Demo
 
-Status: PARTIAL (~67%; 4 of 9 endpoints live, 5 return `501 service_not_available`).
+Status: DONE.
 
 Files: `backend/app/api/*`, `backend/app/main.py`, `backend/app/config/settings.py`, `backend/app/db/session.py`.
 Owner: Person D.
 Verify: `cd backend && .venv/bin/python -m pytest -q` — 127 passed; `.venv/bin/alembic upgrade head --sql` — PASS (offline); `.venv/bin/ruff check .` — 21 errors, including 5 `I001`; `.venv/bin/mypy app` — 4 errors in 3 files.
-Note: nine endpoints total: 4 live (`POST /v1/treaties`, `POST /v1/statements`, `POST /v1/exceptions`, `POST /v1/query-drafts`) and 5 stubbed `501 service_not_available` (`POST /v1/rules/extractions`, `POST /v1/rules/approvals/{extraction_id}`, `POST /v1/rule-versions/{version_id}/activate`, `POST /v1/reconcile`, `GET /v1/reconcile/{reconciliation_id}`) via `backend/app/api/ports.py`. Contract: ADR-006 Accepted. Full demo run pending B/C wiring. Activation is stricter than ADR-003 (checks all contract drafts), and `promote_to_rule_version` has a `date.today()` fallback for a missing `effective_from` — see `docs/ARCHITECTURE.md` Risks and the Deferred section below.
+Note: All 9 `/v1` endpoints are live and backed by the database. Contract: ADR-006 Accepted.
 
 ### Phase 7 — Frontend scaffold
 
@@ -120,7 +120,6 @@ Person C (Phase 4): all 5 tasks complete; engine tests 25/25 pass; demo case ver
 - Add functional tests that import `app/rules/models.py` and exercise the approval state machine and activation preconditions.
 - Lint/type diagnostics: `ruff check .` reports 21 pre-existing errors (including 5 I001); `mypy app` reports 4 diagnostics in 3 files (non-blocking).
 - Fix the `uuid.UUID` vs `String(36)` foreign-key type mismatch before enabling relational FKs.
-- Run a real end-to-end demo with the frontend against a live backend (pending Phase 6 endpoint wiring; 5 endpoints still return `501 service_not_available`).
 - Sliding-scale commission formula: TBD per `docs/OPEN_QUESTIONS.md` — open question, pending final approval. The commission module raises `CommissionFormulaNotConfiguredError` when sliding-scale bands are requested without an approved formula spec.
 - Retention and deletion policy: not yet implemented; no deletion endpoint defined; document confidentiality controls defined but not fully enforced.
 - Legal sufficiency of the query draft wording: partially approved per ADR-006; template wording is deterministic with integer paise-to-INR formatting (no LLM, no external delivery).

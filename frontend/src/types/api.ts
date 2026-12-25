@@ -12,6 +12,9 @@
 
 export type CurrencyCode = 'INR'
 
+/** Backend `max_length` on raw_document_id, statement_id, reconciliation_id, exception_id. */
+export const MAX_ID_LENGTH = 36
+
 /** Integer minor units (1 INR = 100 paise). Never pass floating-point values. */
 export type Paise = number
 
@@ -123,6 +126,8 @@ export interface ExtractionDraftRead {
   raw_document_id: string
   status: ExtractionDraftStatus
   payload: Record<string, unknown>
+  /** Inactive rule version created by approving a clause or addendum draft. */
+  rule_version_id?: string | null
   created_at?: string | null
 }
 
@@ -150,6 +155,7 @@ export interface ReconciliationResultRead {
   stated_amounts: Record<string, Paise>
   discrepancies: Array<Record<string, unknown>>
   citations: Citation[]
+  warnings?: string[]
   created_at?: string | null
   /** Frontend-only marker for locally loaded synthetic demo fixtures. */
   is_synthetic_demo?: boolean

@@ -18,14 +18,14 @@ import {
 } from '../components/index.ts'
 import { useReconciliationQuery, useRunReconciliation } from '../hooks/index.ts'
 import { useWorkspace } from '../lib/workspaceContext.ts'
-import type { ReconciliationResultRead } from '../types/api.ts'
+import { MAX_ID_LENGTH, type ReconciliationResultRead } from '../types/api.ts'
 
 interface ComparisonRow {
   field: string
   label: string
-  computed_paise: number
-  stated_paise: number
-  difference_paise: number
+  computed_paise: number | null
+  stated_paise: number | null
+  difference_paise: number | null
 }
 
 function buildComparisonRows(result: ReconciliationResultRead): ComparisonRow[] {
@@ -33,14 +33,15 @@ function buildComparisonRows(result: ReconciliationResultRead): ComparisonRow[] 
     new Set([...Object.keys(result.computed_amounts), ...Object.keys(result.stated_amounts)]),
   )
   return keys.map((field) => {
-    const computed = result.computed_amounts[field] ?? 0
-    const stated = result.stated_amounts[field] ?? 0
+    // A figure that was not reported or computed is unknown, not zero.
+    const computed = result.computed_amounts[field] ?? null
+    const stated = result.stated_amounts[field] ?? null
     return {
       field,
       label: field.charAt(0).toUpperCase() + field.slice(1).replaceAll('_', ' '),
       computed_paise: computed,
       stated_paise: stated,
-      difference_paise: stated - computed,
+      difference_paise: computed === null || stated === null ? null : stated - computed,
     }
   })
 }
@@ -135,8 +136,9 @@ export function ReconciliationResults() {
       header: 'Commission Variance',
       align: 'right',
       render: (row) => {
-        const computed = row.computed_amounts.commission ?? 0
-        const stated = row.stated_amounts.commission ?? 0
+        const computed = row.computed_amounts.commission
+        const stated = row.stated_amounts.commission
+        if (computed === undefined || stated === undefined) return <span>—</span>
         return <MoneyDifference differencePaise={stated - computed} />
       },
     },
@@ -163,28 +165,30 @@ export function ReconciliationResults() {
       key: 'computed',
       header: 'Computed (Treaty)',
       align: 'right',
-      render: (row) => <MoneyAmount paise={row.computed_paise} showExactPaise />,
+      render: (row) =>
+        row.computed_paise === null ? '—' : <MoneyAmount paise={row.computed_paise} showExactPaise />,
     },
     {
       key: 'stated',
       header: 'Stated (Cedant)',
       align: 'right',
-      render: (row) => <MoneyAmount paise={row.stated_paise} showExactPaise />,
+      render: (row) =>
+        row.stated_paise === null ? '—' : <MoneyAmount paise={row.stated_paise} showExactPaise />,
     },
     {
       key: 'difference',
       header: 'Difference (Stated − Computed)',
       align: 'right',
-      render: (row) => <MoneyDifference differencePaise={row.difference_paise} />,
+      render: (row) =>
+        row.difference_paise === null ? (
+          '—'
+        ) : (
+          <MoneyDifference differencePaise={row.difference_paise} />
+        ),
     },
   ]
 
   const selectedComparisonRows = selectedResult ? buildComparisonRows(selectedResult) : []
-  const selectedCommissionDiff = selectedResult
-    ? (selectedResult.stated_amounts.commission ?? 0) -
-      (selectedResult.computed_amounts.commission ?? 0)
-    : 0
-
   return (
     <div className="stack" style={{ gap: 24 }}>
       <header className="page-header">
@@ -213,6 +217,7 @@ export function ReconciliationResults() {
               label="Statement ID"
               placeholder="e.g. stmt-demo-2026-q1"
               value={statementId}
+              maxLength={MAX_ID_LENGTH}
               onChange={(e) => setStatementId(e.target.value)}
               error={formErrors.statementId}
               required
@@ -242,6 +247,7 @@ export function ReconciliationResults() {
               label="Reconciliation ID"
               placeholder="e.g. recon-demo-2026-q1"
               value={lookupInput}
+              maxLength={MAX_ID_LENGTH}
               onChange={(e) => setLookupInput(e.target.value)}
             />
             <div className="row" style={{ justifyContent: 'flex-end' }}>
@@ -296,9 +302,12 @@ export function ReconciliationResults() {
               <div className="stack-sm">
                 <div className="row" style={{ gap: 8 }}>
                   <strong>Discrepancy Detected</strong>
-                  <StatusBadge
-                    status={selectedCommissionDiff > 0 ? 'overcharge' : 'under_accrual'}
-                  />
+                  {selectedResult.discrepancies.map((item) => (
+                    <StatusBadge
+                      key={String(item.field)}
+                      status={String(item.exception_type ?? 'needs_review')}
+                    />
+                  ))}
                   {selectedResult.is_synthetic_demo && <Badge tone="info">Synthetic Demo</Badge>}
                 </div>
                 <span>
@@ -314,10 +323,17 @@ export function ReconciliationResults() {
                 Create Exception
               </Link>
             </div>
-          ) : (
+          ) : selectedResult.status === 'passed' ? (
             <div className="banner banner-success" role="status">
               <span>
                 <strong>No Discrepancies:</strong> Status is <code>{selectedResult.status}</code>.
+              </span>
+            </div>
+          ) : (
+            <div className="banner banner-warning" role="alert">
+              <span>
+                <strong>Not verified</strong> (<code>{selectedResult.status}</code>):{' '}
+                {selectedResult.warnings?.join(' ') || 'The result needs manual review.'}
               </span>
             </div>
           )}

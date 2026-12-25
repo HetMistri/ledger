@@ -16,21 +16,33 @@ Conventions:
 from __future__ import annotations
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
+
+# Range of the INTEGER columns these values are stored in.
+DbInt = Annotated[int, Field(ge=-(2**31), le=2**31 - 1)]
+
+
+def _check_additive_fields(content: dict) -> dict:
+    if not isinstance(content.get("additive_fields", {}), dict):
+        raise ValueError("additive_fields must be an object")  # noqa: TRY004 - pydantic
+    return content
+
+
+RuleContent = Annotated[dict, AfterValidator(_check_additive_fields)]
 
 
 class ClauseExtractionOutput(BaseModel):
     """Structured extraction of a single treaty clause from a document."""
 
     clause_code: str = Field(..., description="Treaty clause code (e.g. 'CL-01').")
-    version: int = Field(..., description="Clause version number.")
+    version: DbInt = Field(..., description="Clause version number.")
     effective_from: date = Field(..., description="Clause effective start date.")
     effective_to: date | None = Field(
         None, description="Clause effective end date, if any."
     )
-    content: dict = Field(..., description="Extracted clause content fields.")
+    content: RuleContent = Field(..., description="Extracted clause content fields.")
     source_text: str = Field(..., description="Verbatim source text from the document.")
     page_refs: list[str] = Field(
         default_factory=list,
@@ -41,16 +53,19 @@ class ClauseExtractionOutput(BaseModel):
 class AddendumExtractionOutput(BaseModel):
     """Structured extraction of a treaty addendum targeting a clause."""
 
+    addendum_code: str | None = Field(
+        None, description="Addendum reference used in citations, if the document has one."
+    )
     target_clause_code: str = Field(
         ..., description="Clause code the addendum targets."
     )
-    version: int = Field(..., description="Addendum version number.")
+    version: DbInt = Field(..., description="Addendum version number.")
     effective_from: date = Field(..., description="Addendum effective start date.")
     effective_to: date | None = Field(
         None, description="Addendum effective end date, if any."
     )
-    source_order: int = Field(..., description="Ordering key for addendum precedence.")
-    content: dict = Field(..., description="Addendum override fields.")
+    source_order: DbInt = Field(..., description="Ordering key for addendum precedence.")
+    content: RuleContent = Field(..., description="Addendum override fields.")
     source_text: str = Field(..., description="Verbatim source text from the document.")
     page_refs: list[str] = Field(
         default_factory=list,
