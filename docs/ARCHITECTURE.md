@@ -29,7 +29,7 @@ Endpoint status: All 9 `/v1` endpoints are live and backed by the database.
 7. Statement ingest: `POST /v1/statements` stores a `Statement` and is idempotent on (contract, statement ref, period), returning 200 when the resubmitted payload checksum matches and 201 otherwise.
 8. Engine selection: the deterministic engine (`app/engine/resolution.py`) selects the active clause version and active addenda for the contract and date using the ADR-002 algorithm (Proposed).
 9. Compute and reconcile: `POST /v1/reconcile` runs the engine on the stored statement and the contract's active rules, and stores an immutable result. A missing premium, loss or commission line yields `incomplete`.
-10. Exceptions and queries: on discrepancy, an `Exception` is created and a formal `QueryDraft` is drafted with deterministic template wording (`app/exceptions/service.py`); `POST /v1/exceptions` and `POST /v1/query-drafts` are live, and a duplicate query draft for the same exception returns 200.
+10. Exceptions and queries: on discrepancy, an `Exception` is created and a formal `QueryDraft` is drafted with deterministic template wording (`app/exceptions/service.py`); `POST /v1/exceptions` and `POST /v1/query-drafts` are live, and a duplicate query draft for the same exception returns 200. An exception must cite a stored reconciliation of the same statement, with matching type, amounts and citation; `needs_review` is allowed only for results that did not pass.
 
 Endpoint wiring notes: `app/api/ports.py` builds the services on the request's synchronous session.
 

@@ -28,12 +28,14 @@ def test_format_paise_inr_uses_integer_math(amount_paise, expected):
     assert format_paise_inr(amount_paise) == expected
 
 
-def test_demo_overcharge_exception_and_query_draft(db_session, service: IngestionService):
+def test_demo_overcharge_exception_and_query_draft(
+    db_session, service: IngestionService, stored_overcharge
+):
     raw, statement = service.ingest_statement_json(load_statement_fixture("demo_overcharge"))
     assert raw.sha256 is not None
     agent = ExceptionService(db_session, service)
     request = ExceptionCreateRequest(
-        reconciliation_id="rec-demo-001",
+        reconciliation_id=stored_overcharge(statement.id, raw.id),
         statement_id=statement.id,
         exception_type="commission_overcharge",
         stated_amount_paise=325000000,

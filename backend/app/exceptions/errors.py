@@ -20,6 +20,11 @@ class ExceptionNotFoundError(ExceptionAgentError):
     code = "exception_not_found"
 
 
+class ReconciliationNotFoundError(ExceptionAgentError):
+    status_code = 404
+    code = "reconciliation_not_found"
+
+
 class InvalidDiscrepancyError(ExceptionAgentError):
     status_code = 422
     code = "invalid_discrepancy"

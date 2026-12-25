@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 from app.exceptions.errors import (
     ExceptionConflictError,
     ExceptionNotFoundError,
+    InvalidDiscrepancyError,
+    ReconciliationNotFoundError,
     StatementNotFoundError,
 )
 from app.exceptions.models import ExceptionRecord, QueryDraft
@@ -22,6 +24,7 @@ from app.exceptions.schemas import (
     format_paise_inr,
 )
 from app.ingestion.service import IngestionService
+from app.reconciliation.models import ReconciliationRecord
 
 
 class ExceptionService:
@@ -115,10 +118,48 @@ class ExceptionService:
             created_at=record.created_at,
         )
 
+    def _verified_citation(self, request: ExceptionCreateRequest) -> Citation:
+        """Check the claim against the stored result and return its full citation."""
+        result = self.session.get(ReconciliationRecord, request.reconciliation_id)
+        if result is None:
+            raise ReconciliationNotFoundError("reconciliation result not found")
+        if result.statement_id != request.statement_id:
+            raise InvalidDiscrepancyError("reconciliation belongs to a different statement")
+
+        if request.exception_type == "needs_review":
+            if result.status == "passed":
+                raise InvalidDiscrepancyError("a passed reconciliation has nothing to review")
+            # A field the engine could not compute has no stored value to check.
+            matches = any(
+                request.stated_amount_paise == stated
+                and result.computed_amounts.get(field, request.computed_amount_paise)
+                == request.computed_amount_paise
+                for field, stated in result.stated_amounts.items()
+            )
+        else:
+            matches = any(
+                d["exception_type"] == request.exception_type
+                and d["stated_amount_paise"] == request.stated_amount_paise
+                and d["computed_amount_paise"] == request.computed_amount_paise
+                for d in result.discrepancies
+            )
+        if not matches:
+            raise InvalidDiscrepancyError("type or amounts do not match the reconciliation")
+
+        given = request.citation.model_dump(exclude_none=True)
+        for stored in result.citations:
+            if all(stored.get(key) == value for key, value in given.items()):
+                return Citation.model_validate(stored)
+        # Without any stored citation, only a bare clause code can be accepted.
+        if not result.citations and set(given) == {"clause_code"}:
+            return request.citation
+        raise InvalidDiscrepancyError("citation does not match the reconciliation")
+
     def create_exception(self, request: ExceptionCreateRequest) -> ExceptionRead:
         statement = self.ingestion.get_statement(request.statement_id)
         if statement is None:
             raise StatementNotFoundError("statement not found")
+        citation = self._verified_citation(request)
         record = ExceptionRecord(
             reconciliation_id=request.reconciliation_id,
             statement_id=statement.id,
@@ -126,7 +167,7 @@ class ExceptionService:
             stated_amount_paise=request.stated_amount_paise,
             computed_amount_paise=request.computed_amount_paise,
             difference_paise=request.difference_paise,
-            citation_json=request.citation.model_dump(mode="json"),
+            citation_json=citation.model_dump(mode="json"),
             status="open",
         )
         self.session.add(record)

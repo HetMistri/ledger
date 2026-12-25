@@ -95,7 +95,7 @@ def test_create_statement_wires_ingestion_service_and_idempotency(client):
     assert conflict.json()["error"]["code"] == "statement_conflict"
 
 
-def test_end_to_end_demo_flow(client):
+def test_end_to_end_demo_flow(client, stored_overcharge):
     """Full end-to-end flow: treaty -> statement -> exception -> query draft."""
     # 1. Create treaty (treaty_file)
     pdf_content = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"
@@ -122,7 +122,7 @@ def test_end_to_end_demo_flow(client):
     exception_resp = client.post(
         "/v1/exceptions",
         json={
-            "reconciliation_id": "rec-demo-e2e",
+            "reconciliation_id": stored_overcharge(statement["id"], treaty["id"]),
             "statement_id": statement["id"],
             "exception_type": "commission_overcharge",
             "stated_amount_paise": 325000000,
@@ -188,13 +188,13 @@ def test_b_c_ports_return_501_with_unavailable_deps(client):
         app.dependency_overrides.clear()
 
 
-def test_exception_and_query_draft_endpoints_demo_overcharge(client):
+def test_exception_and_query_draft_endpoints_demo_overcharge(client, stored_overcharge):
     statement = client.post(
         "/v1/statements", json=json.loads(load_statement_fixture("demo_overcharge"))
     ).json()
 
     exception_request = {
-        "reconciliation_id": "rec-demo-001",
+        "reconciliation_id": stored_overcharge(statement["id"], "raw-demo-001"),
         "statement_id": statement["id"],
         "exception_type": "commission_overcharge",
         "stated_amount_paise": 325000000,

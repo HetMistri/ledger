@@ -105,7 +105,7 @@ Each phase has one owner. Task IDs below map to the per-person lists above; sub-
 - D1: FastAPI app skeleton, settings, routing (reuse from Phase 1) → app/api/
 - D1d: Endpoint contracts for all 9 endpoints: POST /v1/treaties, POST /v1/statements, POST /v1/rules/extractions, POST /v1/rules/approvals/{extraction_id}, POST /v1/rule-versions/{version_id}/activate, POST /v1/reconcile, GET /v1/reconcile/{reconciliation_id}, POST /v1/exceptions, POST /v1/query-drafts → app/api/routes.py
 - D1e: Integration tests → tests/api/test_api.py, tests/api/test_rule_flow.py
-- Verification: pytest — 156 passed, 1 skipped (PostgreSQL); 155 passed, 2 skipped (SQLite); demo flow run in the browser
+- Verification: pytest — 173 passed, 1 skipped (PostgreSQL); 171 passed, 3 skipped (SQLite); demo flow run in the browser
 
 ### Phase 7 — Frontend scaffold — Owner: Person E
 
@@ -156,9 +156,9 @@ All nine phases are complete.
 | Person D | Phases 1, 5, 6 | DONE | 3/3 (D1, D2, D3) |
 | Person E | Phases 7, 8, 9 | DONE | 5/5 (E1, E2, E3, E4, E5) |
 
-### Completed (branch `feat/complete-outstanding-tasks`, not yet committed)
+### Completed (branch `feat/complete-outstanding-tasks`, PR #10)
 
-Verified 2026-12-25: backend 156 passed, 1 skipped (PostgreSQL); 155 passed, 2 skipped (SQLite); ruff and mypy clean; frontend tests, lint and build pass.
+Verified 2026-12-25: backend 173 passed, 1 skipped (PostgreSQL); 171 passed, 3 skipped (SQLite); ruff and mypy clean; frontend tests, lint and build pass.
 
 - [x] Extraction drafts, approval/rejection and rule version activation are stored in the database (previously placeholders).
 - [x] Reconciliation runs on the stored statement and active rules, and its results are stored (previously hardcoded).
@@ -171,11 +171,8 @@ Verified 2026-12-25: backend 156 passed, 1 skipped (PostgreSQL); 155 passed, 2 s
 - [x] A non-object `additive_fields` could be approved and then made every reconciliation for that contract fail with 500. Now rejected with 422 when the draft is created.
 - [x] Parallel approvals gave different rule versions the same version number. Numbering is now locked per contract on PostgreSQL.
 - [x] An out-of-range `version` or `source_order` returned 500. Now 422.
-
-### Open errors
-
-- [ ] Simultaneous identical submissions return 500 (seen with `POST /v1/statements`: unique constraint on `raw_documents`; on Windows also a file access error in blob storage).
-- [ ] `POST /v1/exceptions` accepts client-supplied amounts and reconciliation ID without checking them against the stored result.
+- [x] Simultaneous identical submissions returned 500. They now return the stored record.
+- [x] `POST /v1/exceptions` accepted any amounts and reconciliation ID. Both are now checked against the stored result.
 
 ### Open tasks and decisions
 
@@ -183,6 +180,8 @@ Verified 2026-12-25: backend 156 passed, 1 skipped (PostgreSQL); 155 passed, 2 s
 - [ ] ADR-002 and ADR-003 are implemented but still marked Proposed.
 - [ ] Confirm the per-contract lock used for version numbering (concurrency control is still an open question).
 - [ ] Confirm that an analyst, not only an admin, may approve drafts.
+- [ ] Confirm the `needs_review` rule: refused for passed results; an amount the engine could not compute is accepted as entered.
+- [ ] The same discrepancy can be raised as an exception more than once.
 - [ ] Add an endpoint to deactivate or supersede an active rule version.
 - [ ] Check commission against clause codes other than `COMM-SLIDING-01`.
 - [ ] Add frontend component tests (only formatting helpers are tested).
