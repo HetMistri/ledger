@@ -45,6 +45,16 @@ export function ExceptionsQueryDrafts() {
   const [sourceDocId, setSourceDocId] = useState('')
   const [excErrors, setExcErrors] = useState<Record<string, string>>({})
 
+  const paramReconId = searchParams.get('reconciliationId')
+  const paramStmtId = searchParams.get('statementId')
+  const paramsKey = `${paramReconId ?? ''}|${paramStmtId ?? ''}`
+  const [appliedParamsKey, setAppliedParamsKey] = useState(paramsKey)
+  if (paramsKey !== appliedParamsKey) {
+    setAppliedParamsKey(paramsKey)
+    if (paramReconId) setReconciliationId(paramReconId)
+    if (paramStmtId) setStatementId(paramStmtId)
+  }
+
   const selectedException =
     exceptions.find((item) => item.id === selectedExcId) ?? exceptions[0] ?? null
 

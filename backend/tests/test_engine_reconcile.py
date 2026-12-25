@@ -10,8 +10,10 @@ Demo case (docs/TODOS.md C5, docs/ARCHITECTURE.md, README.md):
 
 from __future__ import annotations
 
+import json
 import unittest
 from datetime import date, datetime
+from pathlib import Path
 
 from app.engine.models import (
     AddendumRecord,
@@ -206,6 +208,101 @@ class TestReconciliationEngine(unittest.TestCase):
         )
         res_dt = reconcile_statement(dt_stmt, [self.base_clause], [self.addendum_02])
         self.assertEqual(res_dt.status, ReconciliationStatus.INCOMPLETE)
+
+
+class TestReconciliationWithPersonAFixtures(unittest.TestCase):
+    """Cross-slice checks against Person A's JSON fixtures on main."""
+
+    FIXTURES_DIR = Path(__file__).parent / "fixtures" / "statements"
+
+    def _load_statement_input(self, filename: str) -> StatementInput:
+        raw = json.loads((self.FIXTURES_DIR / filename).read_text(encoding="utf-8"))
+        totals: dict[str, int] = {"premium": 0, "loss": 0, "commission": 0}
+        comm_bps: int | None = None
+        for line in raw["lines"]:
+            line_type = line["line_type"]
+            totals[line_type] += line["amount_paise"]
+            if line_type == "commission":
+                comm_bps = line["rate_bps"]
+        return StatementInput(
+            statement_reference=raw["statement_ref"],
+            contract_code=raw["contract_code"],
+            resolution_date=date.fromisoformat(raw["period_end"]),
+            currency=raw["currency"],
+            premium_paise=totals["premium"],
+            loss_paise=totals["loss"],
+            stated_commission_paise=totals["commission"],
+            stated_commission_bps=comm_bps,
+        )
+
+    def test_person_a_demo_overcharge_fixture(self) -> None:
+        stmt = self._load_statement_input("demo_overcharge.json")
+        base = ClauseRecord(
+            id="demo-base-v1",
+            contract_code="TL-DEMO-TREATY",
+            clause_code="COMM-SLIDING-01",
+            version_number=1,
+            effective_from=date(2025, 1, 1),
+            effective_to=None,
+            fields={"base_commission_bps": 3250},
+            source_reference="Base Schedule Art. 7.1",
+        )
+        addendum = AddendumRecord(
+            id="demo-add-02",
+            contract_code="TL-DEMO-TREATY",
+            addendum_code="ADD-2026-02",
+            target_clause_code="COMM-SLIDING-01",
+            version_number=2,
+            effective_from=date(2026, 1, 1),
+            effective_to=None,
+            source_order=2,
+            override_fields={"override_commission_bps": 3000},
+            source_reference="Addendum No. 2 Sec. 3.2",
+        )
+        result = reconcile_statement(stmt, [base], [addendum])
+        self.assertEqual(result.status, ReconciliationStatus.FAILED)
+        self.assertEqual(result.overcharge_paise, 25_000_000)
+        self.assertEqual(result.discrepancies[0].kind, DifferenceKind.OVERCHARGE)
+        self.assertEqual(result.discrepancies[0].rate_diff_bps, 250)
+        self.assertEqual(result.citations[0].addendum_code, "ADD-2026-02")
+
+    def test_person_a_zero_amounts_and_minimal_fixtures(self) -> None:
+        clause_25 = ClauseRecord(
+            id="synth-c1",
+            contract_code="TL-SYNTH-001",
+            clause_code="COMM-SLIDING-01",
+            version_number=1,
+            effective_from=date(2026, 1, 1),
+            effective_to=None,
+            fields={"base_commission_bps": 2500},
+        )
+        zero_res = reconcile_statement(
+            self._load_statement_input("edge_zero_amounts.json"), [clause_25]
+        )
+        self.assertEqual(zero_res.status, ReconciliationStatus.PASSED)
+        self.assertEqual(zero_res.overcharge_paise, 0)
+
+        min_res = reconcile_statement(
+            self._load_statement_input("valid_minimal.json"), [clause_25]
+        )
+        self.assertEqual(min_res.status, ReconciliationStatus.PASSED)
+        self.assertEqual(min_res.overcharge_paise, 0)
+
+    def test_person_a_negative_adjustment_fixture_returns_incomplete(self) -> None:
+        clause_25 = ClauseRecord(
+            id="synth-c1",
+            contract_code="TL-SYNTH-001",
+            clause_code="COMM-SLIDING-01",
+            version_number=1,
+            effective_from=date(2026, 1, 1),
+            effective_to=None,
+            fields={"base_commission_bps": 2500},
+        )
+        neg_res = reconcile_statement(
+            self._load_statement_input("edge_negative_adjustment.json"), [clause_25]
+        )
+        self.assertEqual(neg_res.status, ReconciliationStatus.INCOMPLETE)
+        self.assertFalse(neg_res.has_discrepancy)
 
 
 if __name__ == "__main__":
