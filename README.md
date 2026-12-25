@@ -17,16 +17,16 @@ Reinsurers receive quarterly statements (bordereaux) from insurers (cedants) det
 
 ## Demo Moment
 
-A cedant statement applies a 32.5% commission on a premium of 10,000,000 units (see the INR/paise convention in ADR-004), while the active addendum plus loss ratio dictates 30%. The engine catches the $250,000 overcharge (2.5% of the premium) and cites the exact overriding clause/addendum.
+A cedant statement applies a 32.5% commission (325,000,000 paise) on a premium of 1,000,000,000 paise (10,000,000 INR; see the INR/paise convention in ADR-004), while the active addendum plus loss ratio dictates 30% (300,000,000 paise). The engine catches the 25,000,000 paise (250,000 INR) overcharge (2.5% of the premium) and cites the exact overriding clause/addendum.
 
 ## Tech Stack
 
-- Python 3.12 — Recommended — pending final approval
-- FastAPI — Recommended — pending final approval
-- PostgreSQL — Recommended — pending final approval
-- SQLAlchemy 2.x + Alembic — Recommended — pending final approval
-- LangChain-style provider-agnostic structured-output LLM client — Recommended — pending final approval
-- pytest/ruff/mypy — Recommended — pending final approval
+- Python >=3.12 — Accepted (ADR-001)
+- FastAPI — Accepted (ADR-001)
+- PostgreSQL — Accepted (ADR-001)
+- SQLAlchemy 2.x + Alembic — Accepted (ADR-001)
+- LangChain-style provider-agnostic structured-output LLM client — Accepted (ADR-001)
+- pytest/ruff/mypy — Accepted (ADR-001)
 
 ## Frontend
 
@@ -86,4 +86,4 @@ Or start both services via `./start.sh` (Unix) or `.\start.ps1` (Windows).
 
 ## Status
 
-Deterministic engine (Person C, tasks C1–C5) is implemented and verified locally (`25/25` `unittest` tests incl. demo case, `compileall`, zero floating-point operations); Persons A, B, D, and E integration on `main` remains pending. Sliding-scale loss-ratio commission formula remains TBD per `docs/OPEN_QUESTIONS.md`.
+Scaffolding is in place (Docker, start scripts, and Vite frontend). Person A ingestion, statement schema, SQLAlchemy base/models, initial Alembic migration, Person C deterministic engine, Person D API surface (ADR-006), exception/query-draft agent, and migrations are implemented. On the current merged tree, `pytest -q` passed 127 tests, the engine's `unittest` suite passed 25 tests, `compileall` passed, and `alembic upgrade head --sql` generated successfully. `ruff check .` and `mypy app` reported diagnostics that remain unresolved. Person B extraction/rule-graph integration and the full demo run remain pending; five B/C-dependent endpoints return `501 service_not_available`. The sliding-scale loss-ratio commission formula remains TBD per `docs/OPEN_QUESTIONS.md`.

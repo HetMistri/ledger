@@ -1,0 +1,28 @@
+{
+  "statement_ref": "DEMO-2026-Q1",
+  "contract_code": "TL-DEMO-TREATY",
+  "period_start": "2026-01-01",
+  "period_end": "2026-03-31",
+  "currency": "INR",
+  "cedant_ref": "CEDANT-DEMO-001",
+  "lines": [
+    {
+      "line_type": "premium",
+      "amount_paise": 1000000000,
+      "rate_bps": null,
+      "description": "Quarterly written premium (10,000,000 INR)"
+    },
+    {
+      "line_type": "loss",
+      "amount_paise": 150000000,
+      "rate_bps": null,
+      "description": "Quarterly incurred loss (1,500,000 INR)"
+    },
+    {
+      "line_type": "commission",
+      "amount_paise": 325000000,
+      "rate_bps": 3250,
+      "description": "Stated commission at 32.5% (3,250,000 INR)"
+    }
+  ]
+}

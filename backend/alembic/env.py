@@ -1,27 +1,26 @@
-"""Alembic environment — planned scaffolding only.
-
-Configured off DATABASE_URL; target_metadata is a placeholder until SQLAlchemy
-models are defined. All tech choices: Recommended — pending final approval.
-"""
+"""Alembic environment configured from DATABASE_URL with all SQLAlchemy models registered."""
 
 import os
+import sys
 from logging.config import fileConfig
+from pathlib import Path
 
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
+
+from app.rules.models import Base
 
 config = context.config
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# DATABASE_URL from environment takes precedence over alembic.ini
 database_url = os.getenv("DATABASE_URL")
 if database_url:
     config.set_main_option("sqlalchemy.url", database_url)
 
-target_metadata = None  # placeholder — set once SQLAlchemy models are defined
+target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:

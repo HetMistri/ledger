@@ -1,0 +1,9 @@
+{
+  "statement_ref": "EMPTY-2026-Q1",
+  "contract_code": "TL-SYNTH-001",
+  "period_start": "2026-01-01",
+  "period_end": "2026-03-31",
+  "currency": "INR",
+  "cedant_ref": "CEDANT-SYNTH-001",
+  "lines": []
+}
