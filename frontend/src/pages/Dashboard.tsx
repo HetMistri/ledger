@@ -9,7 +9,6 @@ import {
   Input,
   MoneyAmount,
   PercentText,
-  Select,
   Table,
   useToast,
   type TableColumn,
@@ -17,7 +16,11 @@ import {
 import { useCreateStatement, useCreateTreaty } from '../hooks/index.ts'
 import { formatDate, parsePercentToBps, parseRupeesToPaise } from '../lib/format.ts'
 import { useWorkspace } from '../lib/workspaceContext.ts'
-import type { StatementResponse, TreatyResponse, TreatySourceKind } from '../types/api.ts'
+import type { RawDocumentRead, StatementLine, StatementRead } from '../types/api.ts'
+
+function getLine(statement: StatementRead, lineType: StatementLine['line_type']): StatementLine | undefined {
+  return statement.lines.find((line) => line.line_type === lineType)
+}
 
 export function Dashboard() {
   const { treaties, statements, extractions, reconciliations, exceptions } = useWorkspace()
@@ -26,17 +29,14 @@ export function Dashboard() {
   const createTreaty = useCreateTreaty()
   const createStatement = useCreateStatement()
 
-  // Treaty form state
-  const [contractCode, setContractCode] = useState('')
-  const [source, setSource] = useState<TreatySourceKind>('edgar_reference')
-  const [sourceRef, setSourceRef] = useState('')
-  const [effectiveFrom, setEffectiveFrom] = useState('')
-  const [effectiveTo, setEffectiveTo] = useState('')
+  // Treaty upload state (POST /v1/treaties?filename=... raw octet-stream)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [treatyFilename, setTreatyFilename] = useState('')
   const [treatyErrors, setTreatyErrors] = useState<Record<string, string>>({})
 
-  // Statement form state
-  const [stmtContractCode, setStmtContractCode] = useState('')
-  const [stmtRef, setStmtRef] = useState('')
+  // Statement form state (POST /v1/statements strict StatementDocument JSON)
+  const [contractCode, setContractCode] = useState('')
+  const [statementRef, setStatementRef] = useState('')
   const [cedantRef, setCedantRef] = useState('')
   const [periodStart, setPeriodStart] = useState('')
   const [periodEnd, setPeriodEnd] = useState('')
@@ -47,46 +47,43 @@ export function Dashboard() {
   const [stmtErrors, setStmtErrors] = useState<Record<string, string>>({})
 
   const pendingDrafts = extractions.filter((d) => d.status === 'pending').length
-  const discrepancies = reconciliations.filter((r) => r.has_discrepancy).length
+  const discrepancies = reconciliations.filter((r) => r.discrepancies.length > 0).length
 
   const handleTreatySubmit = (event: FormEvent) => {
     event.preventDefault()
     const nextErrors: Record<string, string> = {}
 
-    if (!contractCode.trim()) nextErrors.contractCode = 'Contract code is required.'
-    if (!sourceRef.trim()) nextErrors.sourceRef = 'Source reference is required.'
-    if (!effectiveFrom) nextErrors.effectiveFrom = 'Effective start date is required.'
-    if (effectiveTo && effectiveFrom && effectiveTo < effectiveFrom) {
-      nextErrors.effectiveTo = 'End date cannot precede effective start date.'
+    if (!selectedFile) {
+      nextErrors.file = 'Select a treaty PDF or text file to upload.'
+    }
+    const resolvedName = (treatyFilename.trim() || selectedFile?.name || '').trim()
+    if (!resolvedName) {
+      nextErrors.filename = 'Filename is required.'
     }
 
     setTreatyErrors(nextErrors)
-    if (Object.keys(nextErrors).length > 0) return
+    if (Object.keys(nextErrors).length > 0 || !selectedFile) return
 
     createTreaty.mutate(
       {
-        contract_code: contractCode.trim(),
-        source,
-        source_reference: sourceRef.trim(),
-        effective_from: effectiveFrom,
-        effective_to: effectiveTo || null,
+        filename: resolvedName,
+        content: selectedFile,
+        contentType: 'application/octet-stream',
       },
       {
         onSuccess: (created) => {
           pushToast({
             tone: 'success',
-            title: 'Treaty registered',
-            message: `Saved ${created.contract_code} (${created.id}).`,
+            title: 'Treaty uploaded',
+            message: `Stored raw document ${created.id} (sha256: ${created.sha256.slice(0, 12)}…).`,
           })
-          setContractCode('')
-          setSourceRef('')
-          setEffectiveFrom('')
-          setEffectiveTo('')
+          setSelectedFile(null)
+          setTreatyFilename('')
         },
         onError: (err) => {
           pushToast({
             tone: 'error',
-            title: 'Failed to register treaty',
+            title: 'Failed to upload treaty',
             message: err instanceof Error ? err.message : 'Request failed.',
           })
         },
@@ -98,8 +95,8 @@ export function Dashboard() {
     event.preventDefault()
     const nextErrors: Record<string, string> = {}
 
-    if (!stmtContractCode.trim()) nextErrors.stmtContractCode = 'Contract code is required.'
-    if (!stmtRef.trim()) nextErrors.stmtRef = 'Statement reference is required.'
+    if (!contractCode.trim()) nextErrors.contractCode = 'Contract code is required.'
+    if (!statementRef.trim()) nextErrors.statementRef = 'Statement reference is required.'
     if (!cedantRef.trim()) {
       nextErrors.cedantRef = 'Non-personal cedant reference code is required.'
     }
@@ -142,28 +139,46 @@ export function Dashboard() {
       return
     }
 
+    const lines: StatementLine[] = [
+      {
+        line_type: 'premium',
+        amount_paise: premiumPaise,
+        rate_bps: null,
+        description: `Written premium (${premiumRupees.trim()} INR)`,
+      },
+      {
+        line_type: 'loss',
+        amount_paise: lossPaise,
+        rate_bps: null,
+        description: `Incurred loss (${lossRupees.trim()} INR)`,
+      },
+      {
+        line_type: 'commission',
+        amount_paise: commPaise,
+        rate_bps: commBps,
+        description: commBps !== null ? `Stated commission (${commissionPercent.trim()}%)` : 'Stated commission',
+      },
+    ]
+
     createStatement.mutate(
       {
-        contract_code: stmtContractCode.trim(),
-        statement_reference: stmtRef.trim(),
-        cedant_reference: cedantRef.trim(),
+        statement_ref: statementRef.trim(),
+        contract_code: contractCode.trim(),
         period_start: periodStart,
         period_end: periodEnd,
         currency: 'INR',
-        premium_paise: premiumPaise,
-        loss_paise: lossPaise,
-        stated_commission_paise: commPaise,
-        stated_commission_bps: commBps,
+        cedant_ref: cedantRef.trim(),
+        lines,
       },
       {
         onSuccess: (created) => {
           pushToast({
             tone: 'success',
             title: 'Statement ingested',
-            message: `Ingested ${created.statement_reference} (${created.id}).`,
+            message: `Ingested ${created.statement_ref} (${created.id}).`,
           })
-          setStmtContractCode('')
-          setStmtRef('')
+          setContractCode('')
+          setStatementRef('')
           setCedantRef('')
           setPeriodStart('')
           setPeriodEnd('')
@@ -183,51 +198,48 @@ export function Dashboard() {
     )
   }
 
-  const treatyColumns: TableColumn<TreatyResponse>[] = [
+  const treatyColumns: TableColumn<RawDocumentRead>[] = [
     {
-      key: 'contract',
-      header: 'Contract Code',
-      render: (row) => <strong className="mono">{row.contract_code}</strong>,
+      key: 'id',
+      header: 'Document ID',
+      render: (row) => <strong className="mono">{row.id}</strong>,
     },
     {
       key: 'source',
-      header: 'Source',
-      render: (row) => <Badge tone="neutral">{row.source.replaceAll('_', ' ')}</Badge>,
+      header: 'Source Kind',
+      render: (row) => <Badge tone="neutral">{row.source_kind}</Badge>,
     },
     {
-      key: 'reference',
-      header: 'Reference',
-      render: (row) => <span className="mono">{row.source_reference}</span>,
+      key: 'type',
+      header: 'Content Type',
+      render: (row) => <span className="mono">{row.content_type}</span>,
     },
     {
-      key: 'effective',
-      header: 'Effective Window',
-      render: (row) => (
-        <span className="tabular">
-          {formatDate(row.effective_from)} → {formatDate(row.effective_to)}
-        </span>
-      ),
+      key: 'size',
+      header: 'Size (bytes)',
+      align: 'right',
+      render: (row) => <span className="tabular">{row.size_bytes.toLocaleString()}</span>,
     },
     {
-      key: 'checksum',
-      header: 'Checksum',
+      key: 'sha256',
+      header: 'SHA-256',
       render: (row) => (
         <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          {row.checksum.slice(0, 18)}
+          {row.sha256.slice(0, 16)}…
         </span>
       ),
     },
   ]
 
-  const statementColumns: TableColumn<StatementResponse>[] = [
+  const statementColumns: TableColumn<StatementRead>[] = [
     {
       key: 'ref',
       header: 'Statement',
       render: (row) => (
         <div className="stack-sm" style={{ gap: 2 }}>
-          <strong className="mono">{row.statement_reference}</strong>
+          <strong className="mono">{row.statement_ref}</strong>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            {row.contract_code} · {row.cedant_reference}
+            {row.contract_code} · {row.cedant_ref}
           </span>
         </div>
       ),
@@ -245,20 +257,27 @@ export function Dashboard() {
       key: 'premium',
       header: 'Premium (INR)',
       align: 'right',
-      render: (row) => <MoneyAmount paise={row.premium_paise} currency={row.currency} />,
+      render: (row) => {
+        const line = getLine(row, 'premium')
+        return line ? <MoneyAmount paise={line.amount_paise} currency={row.currency} /> : <span>—</span>
+      },
     },
     {
       key: 'commission',
       header: 'Stated Commission',
       align: 'right',
-      render: (row) => (
-        <div className="stack-sm" style={{ gap: 1, alignItems: 'flex-end' }}>
-          <MoneyAmount paise={row.stated_commission_paise} currency={row.currency} />
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            <PercentText bps={row.stated_commission_bps} />
-          </span>
-        </div>
-      ),
+      render: (row) => {
+        const line = getLine(row, 'commission')
+        if (!line) return <span>—</span>
+        return (
+          <div className="stack-sm" style={{ gap: 1, alignItems: 'flex-end' }}>
+            <MoneyAmount paise={line.amount_paise} currency={row.currency} />
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              <PercentText bps={line.rate_bps} />
+            </span>
+          </div>
+        )
+      },
     },
   ]
 
@@ -268,8 +287,8 @@ export function Dashboard() {
         <div>
           <h1>Dashboard &amp; Ingestion</h1>
           <p className="page-subtitle">
-            Register reinsurance treaties and ingest quarterly cedant statements as integer paise
-            (INR). No personal information is collected or displayed.
+            Upload treaty files and ingest quarterly cedant statements aligned with accepted ADR-006
+            and Person A&apos;s strict integer-paise <code>StatementDocument</code> schema.
           </p>
         </div>
         <div className="row">
@@ -283,7 +302,7 @@ export function Dashboard() {
         <div className="metric-tile">
           <span className="metric-label">Treaties (Session)</span>
           <span className="metric-value">{treaties.length}</span>
-          <span className="metric-meta">Registered via POST /v1/treaties</span>
+          <span className="metric-meta">Uploaded via POST /v1/treaties</span>
         </div>
         <div className="metric-tile">
           <span className="metric-label">Statements (Session)</span>
@@ -308,59 +327,52 @@ export function Dashboard() {
 
       <div className="grid-2">
         <Card
-          title="Register Treaty"
-          description="POST /v1/treaties — stores raw document reference with checksum and effective dates."
+          title="Upload Treaty File"
+          description="POST /v1/treaties?filename=… — sends raw application/octet-stream bytes per ADR-006."
         >
           <form className="stack" onSubmit={handleTreatySubmit} noValidate>
             {createTreaty.isError && (
-              <ErrorState error={createTreaty.error} title="Treaty registration failed" />
+              <ErrorState error={createTreaty.error} title="Treaty upload failed" />
             )}
-            <Input
-              label="Contract Code"
-              placeholder="e.g. QS-2026-TREATY-01"
-              value={contractCode}
-              onChange={(e) => setContractCode(e.target.value)}
-              error={treatyErrors.contractCode}
-              required
-            />
-            <Select
-              label="Source Type"
-              value={source}
-              onChange={(e) => setSource(e.target.value as TreatySourceKind)}
-            >
-              <option value="edgar_reference">EDGAR reference</option>
-              <option value="file_upload">Treaty file reference</option>
-              <option value="inline_json">Inline JSON</option>
-            </Select>
-            <Input
-              label="Source Reference"
-              placeholder="e.g. edgar://0001234567/2026-ex10-1"
-              value={sourceRef}
-              onChange={(e) => setSourceRef(e.target.value)}
-              error={treatyErrors.sourceRef}
-              required
-            />
-            <div className="grid-2">
-              <Input
-                label="Effective From"
-                type="date"
-                value={effectiveFrom}
-                onChange={(e) => setEffectiveFrom(e.target.value)}
-                error={treatyErrors.effectiveFrom}
-                required
+            <div className="field">
+              <label className="field-label" htmlFor="treaty-file-input">
+                Treaty File (PDF / Text)
+              </label>
+              <input
+                id="treaty-file-input"
+                type="file"
+                className="input"
+                style={{ paddingTop: 7 }}
+                aria-invalid={treatyErrors.file ? 'true' : undefined}
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null
+                  setSelectedFile(file)
+                  if (file && !treatyFilename) {
+                    setTreatyFilename(file.name)
+                  }
+                }}
               />
-              <Input
-                label="Effective To (Optional)"
-                type="date"
-                value={effectiveTo}
-                onChange={(e) => setEffectiveTo(e.target.value)}
-                error={treatyErrors.effectiveTo}
-                hint="Leave blank if open-ended."
-              />
+              {treatyErrors.file ? (
+                <span className="field-error" role="alert">
+                  {treatyErrors.file}
+                </span>
+              ) : (
+                <span className="field-hint">
+                  Backend validates filename safety, magic bytes, and size limits.
+                </span>
+              )}
             </div>
+            <Input
+              label="Filename (Query Parameter)"
+              placeholder="e.g. treaty-addendum-2.pdf"
+              value={treatyFilename}
+              onChange={(e) => setTreatyFilename(e.target.value)}
+              error={treatyErrors.filename}
+              required
+            />
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <Button type="submit" variant="primary" loading={createTreaty.isPending}>
-                Register Treaty
+                Upload Treaty
               </Button>
             </div>
           </form>
@@ -368,7 +380,7 @@ export function Dashboard() {
 
         <Card
           title="Ingest Statement"
-          description="POST /v1/statements — rupee inputs are converted cleanly to integer paise with no floats."
+          description="POST /v1/statements — strict StatementDocument JSON; rupee inputs become integer paise."
         >
           <form className="stack" onSubmit={handleStatementSubmit} noValidate>
             {createStatement.isError && (
@@ -377,28 +389,28 @@ export function Dashboard() {
             <div className="grid-2">
               <Input
                 label="Contract Code"
-                placeholder="e.g. QS-2026-TREATY-01"
-                value={stmtContractCode}
-                onChange={(e) => setStmtContractCode(e.target.value)}
-                error={stmtErrors.stmtContractCode}
+                placeholder="e.g. TL-DEMO-TREATY"
+                value={contractCode}
+                onChange={(e) => setContractCode(e.target.value)}
+                error={stmtErrors.contractCode}
                 required
               />
               <Input
                 label="Statement Reference"
-                placeholder="e.g. STMT-2026-Q1"
-                value={stmtRef}
-                onChange={(e) => setStmtRef(e.target.value)}
-                error={stmtErrors.stmtRef}
+                placeholder="e.g. DEMO-2026-Q1"
+                value={statementRef}
+                onChange={(e) => setStatementRef(e.target.value)}
+                error={stmtErrors.statementRef}
                 required
               />
             </div>
             <Input
               label="Cedant Reference Code"
-              placeholder="e.g. CED-SYNTH-001"
+              placeholder="e.g. CEDANT-DEMO-001"
               value={cedantRef}
               onChange={(e) => setCedantRef(e.target.value)}
               error={stmtErrors.cedantRef}
-              hint="Use a non-personal identifier code only (no names or contact info)."
+              hint="Non-personal identifier code only (no PII)."
               required
             />
             <div className="grid-2">
@@ -432,7 +444,7 @@ export function Dashboard() {
               <Input
                 label="Incurred Loss (INR)"
                 inputMode="decimal"
-                placeholder="6200000.00"
+                placeholder="1500000.00"
                 value={lossRupees}
                 onChange={(e) => setLossRupees(e.target.value)}
                 error={stmtErrors.lossRupees}
@@ -450,7 +462,7 @@ export function Dashboard() {
                 required
               />
               <Input
-                label="Stated Commission % (Optional)"
+                label="Commission Rate % (Optional)"
                 inputMode="decimal"
                 placeholder="32.50"
                 value={commissionPercent}
@@ -470,19 +482,18 @@ export function Dashboard() {
 
       <div className="banner banner-info" role="note">
         <span>
-          <strong>Session list scope:</strong> Only the 9 documented write/lookup endpoints exist in
-          the current API contract (list GET endpoints are open in{' '}
-          <code>docs/OPEN_QUESTIONS.md</code>). Recent lists below reflect records submitted or
-          loaded from Demo Mode in this browser session.
+          <strong>Session list scope (ADR-006):</strong> Only the 9 documented endpoints are
+          exposed by the backend; list GET endpoints are deferred. Tables below display records
+          submitted or loaded from Demo Mode during this session.
         </span>
       </div>
 
       <div className="grid-2">
-        <Card title="Recent Treaties" noPadding>
+        <Card title="Recent Treaty Documents" noPadding>
           {treaties.length === 0 ? (
             <EmptyState
-              title="No treaties registered in this session"
-              description="Register a treaty above to inspect its contract code, effective period, and checksum."
+              title="No treaty documents uploaded"
+              description="Upload a treaty file above or load the synthetic demo scenario."
             />
           ) : (
             <Table
@@ -497,8 +508,8 @@ export function Dashboard() {
         <Card title="Recent Statements" noPadding>
           {statements.length === 0 ? (
             <EmptyState
-              title="No statements ingested in this session"
-              description="Ingest a statement above or load the synthetic demo scenario from Demo Mode."
+              title="No statements ingested"
+              description="Ingest a statement above or load Person A's synthetic demo scenario."
               action={
                 <Link to="/demo" className="btn btn-secondary btn-sm">
                   Load Demo Scenario

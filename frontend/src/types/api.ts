@@ -1,13 +1,13 @@
 /**
- * Shared TypeScript types for TreatyLedger API contracts.
+ * Shared TypeScript types aligned with accepted ADR-006 (backend/app/api/schemas.py,
+ * backend/app/exceptions/schemas.py) and Person A's StatementDocument schema
+ * (backend/app/ingestion/schemas.py).
  *
- * All monetary amounts are integer paise (INR) per ADR-004.
- * Rates are represented in basis points (integer bps; 100 bps = 1.00%)
- * to avoid floating-point arithmetic in the frontend data path.
- *
- * Note: Request/response field names beyond the entity sketch in
- * docs/ARCHITECTURE.md are tracked in docs/OPEN_QUESTIONS.md.
- * No PII fields are defined or collected here.
+ * Invariants:
+ * - All monetary amounts are integer paise (INR) per ADR-004.
+ * - Rates are integer basis points (1% = 100 bps, e.g., 32.5% = 3250 bps).
+ * - Requests follow Pydantic strict + extra="forbid" semantics.
+ * - No PII fields are defined or collected.
  */
 
 export type CurrencyCode = 'INR'
@@ -18,251 +18,182 @@ export type Paise = number
 /** Integer basis points (1% = 100 bps, e.g., 32.5% = 3250 bps). */
 export type BasisPoints = number
 
+export type LineType = 'premium' | 'loss' | 'commission'
+
 export type ExtractionDraftStatus = 'pending' | 'approved' | 'rejected'
 
-export type RuleVersionStatus = 'draft' | 'eligible' | 'active' | 'superseded'
+export type RuleVersionStatus = 'inactive' | 'active'
 
-export type ReconciliationStatus =
-  | 'passed'
-  | 'failed'
+export type ExceptionType =
+  | 'commission_overcharge'
+  | 'commission_underaccrual'
+  | 'premium_mismatch'
+  | 'loss_mismatch'
   | 'needs_review'
-  | 'incomplete'
-  | 'unable_to_determine'
 
-export type ExceptionStatus = 'open' | 'query_drafted' | 'resolved' | 'dismissed'
+export type ExceptionStatus = 'open' | 'resolved'
 
-export type QueryDraftStatus = 'draft' | 'ready_for_review' | 'sent'
+export type QueryDraftStatus = 'draft'
 
 export type DifferenceKind = 'overcharge' | 'under_accrual' | 'match'
 
-export type TreatySourceKind = 'file_upload' | 'edgar_reference' | 'inline_json'
+/** ADR-006 fixed error envelope. */
+export interface ApiErrorEnvelope {
+  error?: {
+    code?: string
+    message?: string
+    details?: string[]
+  }
+  detail?: string
+  message?: string
+}
 
-export interface RawDocumentRecord {
+/** POST /v1/treaties response (RawDocumentRead). */
+export interface RawDocumentRead {
   id: string
-  checksum: string
-  source: TreatySourceKind | string
-  metadata: Record<string, string>
-  created_at?: string
+  sha256: string
+  source_kind: string
+  content_type: string
+  size_bytes: number
+  metadata: Record<string, unknown>
+  created_at?: string | null
 }
 
-export interface CreateTreatyRequest {
-  contract_code: string
-  source: TreatySourceKind
-  source_reference: string
-  effective_from: string
-  effective_to?: string | null
-  metadata?: Record<string, string>
+/** POST /v1/treaties input (raw application/octet-stream + ?filename=). */
+export interface UploadTreatyInput {
+  filename: string
+  content: Blob | ArrayBuffer | Uint8Array
+  contentType?: string
 }
 
-export interface TreatyResponse {
-  id: string
-  contract_code: string
-  source: string
-  source_reference: string
-  checksum: string
-  effective_from: string
-  effective_to: string | null
-  metadata?: Record<string, string>
-  created_at?: string
-}
-
-export interface StatementLineItem {
-  line_code: string
-  label: string
+/** StatementLine (Person A, extra="forbid", strict=True). */
+export interface StatementLine {
+  line_type: LineType
   amount_paise: Paise
-  rate_bps?: BasisPoints | null
+  rate_bps: BasisPoints | null
+  description: string | null
 }
 
-export interface CreateStatementRequest {
+/** POST /v1/statements request (StatementDocument). */
+export interface StatementDocument {
+  statement_ref: string
   contract_code: string
-  statement_reference: string
-  cedant_reference: string
   period_start: string
   period_end: string
   currency: CurrencyCode
-  premium_paise: Paise
-  loss_paise: Paise
-  stated_commission_paise: Paise
-  stated_commission_bps?: BasisPoints | null
-  line_items?: StatementLineItem[]
+  cedant_ref: string
+  lines: StatementLine[]
 }
 
-export interface StatementResponse {
+/** POST /v1/statements response (StatementRead). */
+export interface StatementRead {
   id: string
+  raw_document_id: string
+  statement_ref: string
   contract_code: string
-  statement_reference: string
-  cedant_reference: string
   period_start: string
   period_end: string
   currency: CurrencyCode
-  premium_paise: Paise
-  loss_paise: Paise
-  stated_commission_paise: Paise
-  stated_commission_bps: BasisPoints | null
-  line_items: StatementLineItem[]
-  checksum?: string
-  created_at?: string
+  cedant_ref: string
+  lines: StatementLine[]
+  created_at?: string | null
 }
 
+/** Citation (backend/app/exceptions/schemas.py). */
 export interface Citation {
-  id: string
-  document_id?: string
-  rule_version_id?: string
   clause_code: string
-  addendum_code?: string | null
-  version_number: number
-  effective_from: string
-  effective_to?: string | null
-  source_order?: number | null
-  section_ref?: string | null
-  excerpt: string
-  precedence_reason?: string | null
+  addendum_ref?: string | null
+  source_document_id?: string | null
 }
 
-export interface CreateExtractionRequest {
-  contract_code: string
-  document_id: string
-  rule_version_id?: string | null
-  clause_code: string
-  target_clause_code?: string | null
-  node_kind: 'clause' | 'addendum' | 'statement'
-  effective_from: string
-  effective_to?: string | null
+/** POST /v1/rules/extractions request (ExtractionCreateRequest). */
+export interface ExtractionCreateRequest {
+  raw_document_id: string
   payload: Record<string, unknown>
 }
 
-export interface ExtractionDraft {
-  id: string
-  rule_version_id: string | null
-  contract_code: string
-  node_kind: 'clause' | 'addendum' | 'statement'
-  clause_code: string
-  target_clause_code?: string | null
-  version_number: number
-  effective_from: string
-  effective_to: string | null
-  status: ExtractionDraftStatus
-  payload: Record<string, unknown>
-  model_provider?: string | null
-  model_version?: string | null
-  source_reference?: string | null
-  reviewer_note?: string | null
-  decided_at?: string | null
-  created_at?: string
-}
-
-export interface ApprovalDecisionRequest {
+/** POST /v1/rules/approvals/{extraction_id} request (ExtractionDecisionRequest). */
+export interface ExtractionDecisionRequest {
   decision: 'approve' | 'reject'
-  reviewer_note?: string
 }
 
-export interface ApprovalDecisionResponse {
-  extraction_id: string
+/** ExtractionDraftRead (response for create extraction & approval decision). */
+export interface ExtractionDraftRead {
+  id: string
+  raw_document_id: string
   status: ExtractionDraftStatus
-  rule_version_id: string | null
-  rule_version_eligible?: boolean
-  reviewer_note?: string | null
-  decided_at?: string
+  payload: Record<string, unknown>
+  created_at?: string | null
 }
 
-export interface RuleVersion {
+/** POST /v1/rule-versions/{version_id}/activate response (RuleVersionRead). */
+export interface RuleVersionRead {
   id: string
   contract_code: string
   version_number: number
-  effective_from: string
-  effective_to: string | null
   status: RuleVersionStatus
-  extraction_draft_ids: string[]
-  approved_count: number
-  pending_count: number
-  rejected_count: number
   activated_at?: string | null
-  created_at?: string
 }
 
-export interface ActivateRuleVersionResponse {
-  id: string
-  contract_code: string
-  version_number: number
-  status: RuleVersionStatus
-  activated_at: string
-}
-
-export interface ReconciliationMetricComparison {
-  field: 'premium' | 'loss' | 'commission'
-  label: string
-  computed_paise: Paise
-  stated_paise: Paise
-  /** stated_paise - computed_paise (positive = overcharge, negative = under-accrual) */
-  difference_paise: Paise
-  computed_bps?: BasisPoints | null
-  stated_bps?: BasisPoints | null
-  difference_bps?: BasisPoints | null
-}
-
+/** POST /v1/reconcile request (ReconcileRequest). */
 export interface ReconcileRequest {
   statement_id: string
-  contract_code: string
   resolution_date: string
-  rule_version_id?: string | null
 }
 
-export interface ReconciliationResult {
+/** ReconciliationResultRead (POST /v1/reconcile & GET /v1/reconcile/{id}). */
+export interface ReconciliationResultRead {
   id: string
   statement_id: string
-  statement_reference: string
-  contract_code: string
-  resolution_date: string
-  rule_version_id: string | null
-  rule_version_number?: number | null
-  currency: CurrencyCode
-  status: ReconciliationStatus
-  has_discrepancy: boolean
-  comparisons: ReconciliationMetricComparison[]
-  overcharge_paise: Paise
-  discrepancy_summary?: string | null
+  status: string
+  computed_amounts: Record<string, Paise>
+  stated_amounts: Record<string, Paise>
+  discrepancies: Array<Record<string, unknown>>
   citations: Citation[]
+  created_at?: string | null
+  /** Frontend-only marker for locally loaded synthetic demo fixtures. */
   is_synthetic_demo?: boolean
-  created_at?: string
 }
 
-export interface CreateExceptionRequest {
+/** POST /v1/exceptions request (ExceptionCreateRequest). */
+export interface ExceptionCreateRequest {
   reconciliation_id: string
-  type: string
-  description: string
-  discrepancy_paise?: Paise
+  statement_id: string
+  exception_type: ExceptionType
+  stated_amount_paise: Paise
+  computed_amount_paise: Paise
+  difference_paise: Paise
+  citation: Citation
 }
 
-export interface ExceptionRecord {
-  id: string
-  reconciliation_id: string
-  statement_reference?: string | null
-  contract_code?: string | null
-  type: string
-  description: string
-  discrepancy_paise?: Paise | null
-  status: ExceptionStatus
-  created_at?: string
-}
-
-export interface CreateQueryDraftRequest {
+/** POST /v1/query-drafts request (QueryDraftCreateRequest). */
+export interface QueryDraftCreateRequest {
   exception_id: string
-  cedant_reference: string
-  wording?: string
 }
 
-export interface QueryDraft {
+/** QueryDraftRead (returned directly or nested on ExceptionRead). */
+export interface QueryDraftRead {
   id: string
   exception_id: string
-  cedant_reference: string
+  cedant_ref: string
+  statement_ref: string
+  contract_code: string
   wording: string
   status: QueryDraftStatus
-  citations?: Citation[]
-  created_at?: string
+  created_at?: string | null
 }
 
-export interface ApiErrorPayload {
-  detail?: string | Array<{ msg?: string; loc?: Array<string | number> }>
-  message?: string
-  code?: string
+/** POST /v1/exceptions response (ExceptionRead). */
+export interface ExceptionRead {
+  id: string
+  reconciliation_id: string
+  statement_id: string
+  exception_type: ExceptionType
+  stated_amount_paise: Paise
+  computed_amount_paise: Paise
+  difference_paise: Paise
+  citation: Citation
+  status: ExceptionStatus
+  query_draft: QueryDraftRead
+  created_at?: string | null
 }

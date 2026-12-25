@@ -1,37 +1,63 @@
 /**
  * Thin fetch wrapper for TreatyLedger API calls (no Axios per ADR-005).
- *
- * Base URL resolution:
- * - Reads VITE_API_BASE_URL when set.
- * - Defaults to same-origin ("") so dev requests flow through Vite's /v1 proxy.
- * - Prevents duplicate "/v1/v1/..." segments when VITE_API_BASE_URL ends with "/v1".
+ * Aligned with accepted ADR-006:
+ * - Error envelope: { "error": { "code": str, "message": str, "details": str[] } }
+ * - Optional Authorization: Bearer <token> held in memory only (no localStorage secrets)
+ * - Supports both JSON and raw application/octet-stream requests (POST /v1/treaties)
+ * - Prevents duplicate "/v1/v1/..." segments when VITE_API_BASE_URL ends with "/v1"
  */
 
-import type { ApiErrorPayload } from '../types/api.ts'
+import type { ApiErrorEnvelope } from '../types/api.ts'
 
 export class ApiError extends Error {
   readonly status: number
   readonly code?: string
+  readonly details: string[]
   readonly isNetworkError: boolean
 
   constructor(
     message: string,
-    options: { status: number; code?: string; isNetworkError?: boolean },
+    options: {
+      status: number
+      code?: string
+      details?: string[]
+      isNetworkError?: boolean
+    },
   ) {
     super(message)
     this.name = 'ApiError'
     this.status = options.status
     this.code = options.code
+    this.details = options.details ?? []
     this.isNetworkError = options.isNetworkError ?? false
   }
 
   get isAuthError(): boolean {
     return this.status === 401 || this.status === 403
   }
+
+  get isNotImplemented(): boolean {
+    return this.status === 501 || this.code === 'service_not_available'
+  }
+}
+
+/** In-memory bearer token (never persisted to disk/localStorage). */
+let inMemoryBearerToken: string | null = null
+
+export function setApiBearerToken(token: string | null): void {
+  const cleaned = token?.trim() ?? ''
+  inMemoryBearerToken = cleaned.length > 0 ? cleaned : null
+}
+
+export function getApiBearerToken(): string | null {
+  return inMemoryBearerToken
 }
 
 export function getApiBaseUrl(): string {
-  const raw = import.meta.env.VITE_API_BASE_URL
+  const raw =
+    typeof import.meta !== 'undefined' && import.meta.env
+      ? import.meta.env.VITE_API_BASE_URL
+      : undefined
   if (typeof raw !== 'string') return ''
   return raw.trim().replace(/\/+$/, '')
 }
@@ -52,37 +78,43 @@ export function buildApiUrl(path: string): string {
   return `${baseUrl}${normalizedPath}`
 }
 
-function extractErrorMessage(payload: unknown, fallback: string): { message: string; code?: string } {
+export function extractErrorEnvelope(
+  payload: unknown,
+  fallback: string,
+): { message: string; code?: string; details: string[] } {
   if (!payload || typeof payload !== 'object') {
-    return { message: fallback }
+    return { message: fallback, details: [] }
   }
 
-  const typed = payload as ApiErrorPayload
+  const typed = payload as ApiErrorEnvelope
+  if (typed.error && typeof typed.error === 'object') {
+    const code = typeof typed.error.code === 'string' ? typed.error.code : undefined
+    const details = Array.isArray(typed.error.details)
+      ? typed.error.details.filter((item): item is string => typeof item === 'string')
+      : []
+    const baseMsg =
+      typeof typed.error.message === 'string' && typed.error.message.trim().length > 0
+        ? typed.error.message
+        : fallback
+    return { message: baseMsg, code, details }
+  }
+
   if (typeof typed.detail === 'string' && typed.detail.trim().length > 0) {
-    return { message: typed.detail, code: typed.code }
-  }
-
-  if (Array.isArray(typed.detail) && typed.detail.length > 0) {
-    const first = typed.detail[0]
-    if (first && typeof first.msg === 'string') {
-      const loc = Array.isArray(first.loc) ? first.loc.join('.') : ''
-      return {
-        message: loc ? `${loc}: ${first.msg}` : first.msg,
-        code: typed.code,
-      }
-    }
+    return { message: typed.detail, details: [] }
   }
 
   if (typeof typed.message === 'string' && typed.message.trim().length > 0) {
-    return { message: typed.message, code: typed.code }
+    return { message: typed.message, details: [] }
   }
 
-  return { message: fallback, code: typed.code }
+  return { message: fallback, details: [] }
 }
 
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
+  rawBody?: BodyInit
+  contentType?: string
   signal?: AbortSignal
   headers?: Record<string, string>
 }
@@ -96,9 +128,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     ...options.headers,
   }
 
+  if (inMemoryBearerToken && !headers.Authorization) {
+    headers.Authorization = `Bearer ${inMemoryBearerToken}`
+  }
+
   let body: BodyInit | undefined
-  if (options.body !== undefined) {
-    headers['Content-Type'] = 'application/json'
+  if (options.rawBody !== undefined) {
+    headers['Content-Type'] = options.contentType ?? 'application/octet-stream'
+    body = options.rawBody
+  } else if (options.body !== undefined) {
+    headers['Content-Type'] = options.contentType ?? 'application/json'
     body = JSON.stringify(options.body)
   }
 
@@ -115,8 +154,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       throw err
     }
     throw new ApiError(
-      'Unable to reach the TreatyLedger backend API. Verify the server is running and CORS/proxy settings are configured.',
-      { status: 0, code: 'NETWORK_ERROR', isNetworkError: true },
+      'Unable to reach the TreatyLedger backend API. Verify the server is running and proxy/CORS settings are configured.',
+      { status: 0, code: 'network_error', isNetworkError: true },
     )
   }
 
@@ -140,15 +179,17 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
     const fallback =
       response.status === 401
-        ? 'Authentication required. Please sign in to access this resource.'
+        ? 'Authentication required. Set a valid Bearer token or verify backend TL_AUTH_MODE.'
         : response.status === 403
-          ? 'Access denied. You do not have permission to perform this action.'
+          ? 'Access denied. This action requires a higher role (e.g. admin for rule activation).'
           : response.status === 404
             ? 'The requested API endpoint or record was not found.'
-            : `Request failed with status ${response.status}.`
+            : response.status === 501
+              ? 'This backend service port is not wired up yet (501 service_not_available).'
+              : `Request failed with status ${response.status}.`
 
-    const { message, code } = extractErrorMessage(payload, fallback)
-    throw new ApiError(message, { status: response.status, code })
+    const { message, code, details } = extractErrorEnvelope(payload, fallback)
+    throw new ApiError(message, { status: response.status, code, details })
   }
 
   if (response.status === 204) {

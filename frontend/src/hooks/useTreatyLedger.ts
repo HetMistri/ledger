@@ -1,8 +1,6 @@
 /**
- * TanStack Query hooks for the 9 documented TreatyLedger API endpoints.
- *
- * Mutations only update session workspace state AFTER backend confirmation,
- * ensuring the UI never implies success before the server responds.
+ * TanStack Query hooks aligned with accepted ADR-006 endpoints.
+ * Mutations only update session workspace state AFTER backend confirmation.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -10,21 +8,21 @@ import { treatyLedgerApi } from '../api/endpoints.ts'
 import { queryKeys } from '../lib/queryClient.ts'
 import { useWorkspace } from '../lib/workspaceContext.ts'
 import type {
-  ApprovalDecisionRequest,
-  CreateExceptionRequest,
-  CreateExtractionRequest,
-  CreateQueryDraftRequest,
-  CreateStatementRequest,
-  CreateTreatyRequest,
+  ExceptionCreateRequest,
+  ExtractionCreateRequest,
+  ExtractionDecisionRequest,
+  QueryDraftCreateRequest,
   ReconcileRequest,
+  StatementDocument,
+  UploadTreatyInput,
 } from '../types/api.ts'
 
 export function useCreateTreaty() {
   const { addTreaty } = useWorkspace()
   return useMutation({
-    mutationFn: (payload: CreateTreatyRequest) => treatyLedgerApi.createTreaty(payload),
-    onSuccess: (treaty) => {
-      addTreaty(treaty)
+    mutationFn: (input: UploadTreatyInput) => treatyLedgerApi.createTreaty(input),
+    onSuccess: (rawDoc) => {
+      addTreaty(rawDoc)
     },
   })
 }
@@ -32,7 +30,7 @@ export function useCreateTreaty() {
 export function useCreateStatement() {
   const { addStatement } = useWorkspace()
   return useMutation({
-    mutationFn: (payload: CreateStatementRequest) => treatyLedgerApi.createStatement(payload),
+    mutationFn: (payload: StatementDocument) => treatyLedgerApi.createStatement(payload),
     onSuccess: (statement) => {
       addStatement(statement)
     },
@@ -40,37 +38,37 @@ export function useCreateStatement() {
 }
 
 export function useCreateExtraction() {
-  const { addExtraction } = useWorkspace()
+  const { upsertExtraction } = useWorkspace()
   return useMutation({
-    mutationFn: (payload: CreateExtractionRequest) => treatyLedgerApi.createExtraction(payload),
+    mutationFn: (payload: ExtractionCreateRequest) => treatyLedgerApi.createExtraction(payload),
     onSuccess: (draft) => {
-      addExtraction(draft)
+      upsertExtraction(draft)
     },
   })
 }
 
 export function useDecideExtractionApproval() {
-  const { applyApprovalDecision } = useWorkspace()
+  const { upsertExtraction } = useWorkspace()
   return useMutation({
     mutationFn: ({
       extractionId,
       decision,
     }: {
       extractionId: string
-      decision: ApprovalDecisionRequest
+      decision: ExtractionDecisionRequest
     }) => treatyLedgerApi.decideExtractionApproval(extractionId, decision),
-    onSuccess: (result) => {
-      applyApprovalDecision(result)
+    onSuccess: (draft) => {
+      upsertExtraction(draft)
     },
   })
 }
 
 export function useActivateRuleVersion() {
-  const { applyRuleVersionActivation } = useWorkspace()
+  const { upsertRuleVersion } = useWorkspace()
   return useMutation({
     mutationFn: (versionId: string) => treatyLedgerApi.activateRuleVersion(versionId),
-    onSuccess: (activated) => {
-      applyRuleVersionActivation(activated)
+    onSuccess: (version) => {
+      upsertRuleVersion(version)
     },
   })
 }
@@ -105,7 +103,7 @@ export function useReconciliationQuery(reconciliationId: string | null) {
 export function useCreateException() {
   const { addException } = useWorkspace()
   return useMutation({
-    mutationFn: (payload: CreateExceptionRequest) => treatyLedgerApi.createException(payload),
+    mutationFn: (payload: ExceptionCreateRequest) => treatyLedgerApi.createException(payload),
     onSuccess: (record) => {
       addException(record)
     },
@@ -115,7 +113,7 @@ export function useCreateException() {
 export function useCreateQueryDraft() {
   const { addQueryDraft } = useWorkspace()
   return useMutation({
-    mutationFn: (payload: CreateQueryDraftRequest) => treatyLedgerApi.createQueryDraft(payload),
+    mutationFn: (payload: QueryDraftCreateRequest) => treatyLedgerApi.createQueryDraft(payload),
     onSuccess: (draft) => {
       addQueryDraft(draft)
     },

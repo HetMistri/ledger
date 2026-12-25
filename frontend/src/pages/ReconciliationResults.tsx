@@ -11,16 +11,39 @@ import {
   LoadingState,
   MoneyAmount,
   MoneyDifference,
-  PercentText,
   StatusBadge,
   Table,
   useToast,
   type TableColumn,
 } from '../components/index.ts'
 import { useReconciliationQuery, useRunReconciliation } from '../hooks/index.ts'
-import { formatDate } from '../lib/format.ts'
 import { useWorkspace } from '../lib/workspaceContext.ts'
-import type { ReconciliationMetricComparison, ReconciliationResult } from '../types/api.ts'
+import type { ReconciliationResultRead } from '../types/api.ts'
+
+interface ComparisonRow {
+  field: string
+  label: string
+  computed_paise: number
+  stated_paise: number
+  difference_paise: number
+}
+
+function buildComparisonRows(result: ReconciliationResultRead): ComparisonRow[] {
+  const keys = Array.from(
+    new Set([...Object.keys(result.computed_amounts), ...Object.keys(result.stated_amounts)]),
+  )
+  return keys.map((field) => {
+    const computed = result.computed_amounts[field] ?? 0
+    const stated = result.stated_amounts[field] ?? 0
+    return {
+      field,
+      label: field.charAt(0).toUpperCase() + field.slice(1).replaceAll('_', ' '),
+      computed_paise: computed,
+      stated_paise: stated,
+      difference_paise: stated - computed,
+    }
+  })
+}
 
 export function ReconciliationResults() {
   const { reconciliations, statements } = useWorkspace()
@@ -30,14 +53,12 @@ export function ReconciliationResults() {
 
   const [selectedId, setSelectedId] = useState<string | null>(reconciliations[0]?.id ?? null)
 
-  // Run reconciliation form
+  // POST /v1/reconcile (strict: statement_id, resolution_date)
   const [statementId, setStatementId] = useState(statements[0]?.id ?? '')
-  const [contractCode, setContractCode] = useState(statements[0]?.contract_code ?? '')
   const [resolutionDate, setResolutionDate] = useState(statements[0]?.period_end ?? '')
-  const [ruleVersionId, setRuleVersionId] = useState('')
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
 
-  // Fetch by ID (GET /v1/reconcile/{reconciliation_id})
+  // GET /v1/reconcile/{reconciliation_id}
   const [lookupInput, setLookupInput] = useState('')
   const [lookupId, setLookupId] = useState<string | null>(null)
   const lookupQuery = useReconciliationQuery(lookupId)
@@ -54,7 +75,6 @@ export function ReconciliationResults() {
     const nextErrors: Record<string, string> = {}
 
     if (!statementId.trim()) nextErrors.statementId = 'Statement ID is required.'
-    if (!contractCode.trim()) nextErrors.contractCode = 'Contract code is required.'
     if (!resolutionDate) nextErrors.resolutionDate = 'Resolution date is required.'
 
     setFormErrors(nextErrors)
@@ -63,17 +83,16 @@ export function ReconciliationResults() {
     runReconciliation.mutate(
       {
         statement_id: statementId.trim(),
-        contract_code: contractCode.trim(),
         resolution_date: resolutionDate,
-        rule_version_id: ruleVersionId.trim() || null,
       },
       {
         onSuccess: (result) => {
           setSelectedId(result.id)
           pushToast({
-            tone: result.has_discrepancy ? 'info' : 'success',
-            title: result.has_discrepancy ? 'Discrepancy detected' : 'Reconciliation matched',
-            message: `Result ${result.id} saved with ${result.citations.length} citation(s).`,
+            tone: result.discrepancies.length > 0 ? 'info' : 'success',
+            title:
+              result.discrepancies.length > 0 ? 'Discrepancy detected' : 'Reconciliation completed',
+            message: `Result ${result.id} returned with ${result.citations.length} citation(s).`,
           })
         },
         onError: (err) => {
@@ -95,34 +114,37 @@ export function ReconciliationResults() {
     setSelectedId(trimmed)
   }
 
-  const listColumns: TableColumn<ReconciliationResult>[] = [
+  const listColumns: TableColumn<ReconciliationResultRead>[] = [
     {
-      key: 'statement',
-      header: 'Statement',
+      key: 'id',
+      header: 'Reconciliation',
       render: (row) => (
         <div className="stack-sm" style={{ gap: 2 }}>
           <div className="row" style={{ gap: 6 }}>
-            <strong className="mono">{row.statement_reference}</strong>
+            <strong className="mono">{row.id}</strong>
             {row.is_synthetic_demo && <Badge tone="info">Synthetic Demo</Badge>}
           </div>
           <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            {row.id} · {row.contract_code}
+            statement {row.statement_id}
           </span>
         </div>
       ),
     },
     {
-      key: 'date',
-      header: 'Resolution Date',
-      render: (row) => <span className="tabular">{formatDate(row.resolution_date)}</span>,
+      key: 'commission_diff',
+      header: 'Commission Variance',
+      align: 'right',
+      render: (row) => {
+        const computed = row.computed_amounts.commission ?? 0
+        const stated = row.stated_amounts.commission ?? 0
+        return <MoneyDifference differencePaise={stated - computed} />
+      },
     },
     {
-      key: 'overcharge',
-      header: 'Variance',
+      key: 'discrepancies',
+      header: 'Discrepancies',
       align: 'right',
-      render: (row) => (
-        <MoneyDifference differencePaise={row.overcharge_paise} currency={row.currency} />
-      ),
+      render: (row) => <span className="tabular">{row.discrepancies.length}</span>,
     },
     {
       key: 'status',
@@ -131,67 +153,37 @@ export function ReconciliationResults() {
     },
   ]
 
-  const comparisonColumns: TableColumn<ReconciliationMetricComparison>[] = [
+  const comparisonColumns: TableColumn<ComparisonRow>[] = [
     {
       key: 'metric',
-      header: 'Line Metric',
+      header: 'Metric',
       render: (row) => <strong>{row.label}</strong>,
     },
     {
       key: 'computed',
       header: 'Computed (Treaty)',
       align: 'right',
-      render: (row) => (
-        <div className="stack-sm" style={{ gap: 1, alignItems: 'flex-end' }}>
-          <MoneyAmount
-            paise={row.computed_paise}
-            currency={selectedResult?.currency ?? 'INR'}
-          />
-          {row.computed_bps !== null && row.computed_bps !== undefined && (
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              <PercentText bps={row.computed_bps} />
-            </span>
-          )}
-        </div>
-      ),
+      render: (row) => <MoneyAmount paise={row.computed_paise} showExactPaise />,
     },
     {
       key: 'stated',
       header: 'Stated (Cedant)',
       align: 'right',
-      render: (row) => (
-        <div className="stack-sm" style={{ gap: 1, alignItems: 'flex-end' }}>
-          <MoneyAmount
-            paise={row.stated_paise}
-            currency={selectedResult?.currency ?? 'INR'}
-          />
-          {row.stated_bps !== null && row.stated_bps !== undefined && (
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              <PercentText bps={row.stated_bps} />
-            </span>
-          )}
-        </div>
-      ),
+      render: (row) => <MoneyAmount paise={row.stated_paise} showExactPaise />,
     },
     {
       key: 'difference',
       header: 'Difference (Stated − Computed)',
       align: 'right',
-      render: (row) => (
-        <div className="stack-sm" style={{ gap: 1, alignItems: 'flex-end' }}>
-          <MoneyDifference
-            differencePaise={row.difference_paise}
-            currency={selectedResult?.currency ?? 'INR'}
-          />
-          {row.difference_bps !== null && row.difference_bps !== undefined && (
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              <PercentText bps={row.difference_bps} showSign />
-            </span>
-          )}
-        </div>
-      ),
+      render: (row) => <MoneyDifference differencePaise={row.difference_paise} />,
     },
   ]
+
+  const selectedComparisonRows = selectedResult ? buildComparisonRows(selectedResult) : []
+  const selectedCommissionDiff = selectedResult
+    ? (selectedResult.stated_amounts.commission ?? 0) -
+      (selectedResult.computed_amounts.commission ?? 0)
+    : 0
 
   return (
     <div className="stack" style={{ gap: 24 }}>
@@ -199,8 +191,8 @@ export function ReconciliationResults() {
         <div>
           <h1>Reconciliation Results</h1>
           <p className="page-subtitle">
-            Deterministic comparison of computed vs stated premium, loss, and commission in integer
-            paise (INR) with clause and addendum citations.
+            Aligned with ADR-006 <code>ReconciliationResultRead</code>: compares integer-paise{' '}
+            <code>computed_amounts</code> vs <code>stated_amounts</code> with attached citations.
           </p>
         </div>
         <Link to="/demo" className="btn btn-secondary">
@@ -211,46 +203,28 @@ export function ReconciliationResults() {
       <div className="grid-2">
         <Card
           title="Run Reconciliation"
-          description="POST /v1/reconcile — evaluates the active rule version for an explicit resolution date."
+          description="POST /v1/reconcile — strict payload { statement_id, resolution_date }."
         >
           <form className="stack" onSubmit={handleRun} noValidate>
             {runReconciliation.isError && (
               <ErrorState error={runReconciliation.error} title="Reconciliation failed" />
             )}
-            <div className="grid-2">
-              <Input
-                label="Statement ID"
-                placeholder="e.g. stmt-2026-q1"
-                value={statementId}
-                onChange={(e) => setStatementId(e.target.value)}
-                error={formErrors.statementId}
-                required
-              />
-              <Input
-                label="Contract Code"
-                placeholder="e.g. QS-2026-DEMO-01"
-                value={contractCode}
-                onChange={(e) => setContractCode(e.target.value)}
-                error={formErrors.contractCode}
-                required
-              />
-            </div>
-            <div className="grid-2">
-              <Input
-                label="Resolution Date"
-                type="date"
-                value={resolutionDate}
-                onChange={(e) => setResolutionDate(e.target.value)}
-                error={formErrors.resolutionDate}
-                required
-              />
-              <Input
-                label="Rule Version ID (Optional)"
-                placeholder="Leave blank for active"
-                value={ruleVersionId}
-                onChange={(e) => setRuleVersionId(e.target.value)}
-              />
-            </div>
+            <Input
+              label="Statement ID"
+              placeholder="e.g. stmt-demo-2026-q1"
+              value={statementId}
+              onChange={(e) => setStatementId(e.target.value)}
+              error={formErrors.statementId}
+              required
+            />
+            <Input
+              label="Resolution Date"
+              type="date"
+              value={resolutionDate}
+              onChange={(e) => setResolutionDate(e.target.value)}
+              error={formErrors.resolutionDate}
+              required
+            />
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <Button type="submit" variant="primary" loading={runReconciliation.isPending}>
                 Run Reconciliation
@@ -261,7 +235,7 @@ export function ReconciliationResults() {
 
         <Card
           title="Fetch Reconciliation by ID"
-          description="GET /v1/reconcile/{reconciliation_id} — uses stale-while-revalidate caching."
+          description="GET /v1/reconcile/{reconciliation_id} — stale-while-revalidate caching enabled."
         >
           <form className="stack" onSubmit={handleLookup}>
             <Input
@@ -317,21 +291,24 @@ export function ReconciliationResults() {
 
       {selectedResult && (
         <div className="stack" style={{ gap: 20 }}>
-          {selectedResult.has_discrepancy ? (
+          {selectedResult.discrepancies.length > 0 ? (
             <div className="banner banner-danger" role="alert">
               <div className="stack-sm">
                 <div className="row" style={{ gap: 8 }}>
                   <strong>Discrepancy Detected</strong>
-                  <StatusBadge status={selectedResult.overcharge_paise > 0 ? 'overcharge' : 'under_accrual'} />
+                  <StatusBadge
+                    status={selectedCommissionDiff > 0 ? 'overcharge' : 'under_accrual'}
+                  />
                   {selectedResult.is_synthetic_demo && <Badge tone="info">Synthetic Demo</Badge>}
                 </div>
                 <span>
-                  {selectedResult.discrepancy_summary ??
-                    'Stated statement values differ from deterministic treaty calculation.'}
+                  {typeof selectedResult.discrepancies[0]?.summary === 'string'
+                    ? selectedResult.discrepancies[0].summary
+                    : `${selectedResult.discrepancies.length} discrepancy item(s) returned.`}
                 </span>
               </div>
               <Link
-                to={`/exceptions?reconciliationId=${encodeURIComponent(selectedResult.id)}`}
+                to={`/exceptions?reconciliationId=${encodeURIComponent(selectedResult.id)}&statementId=${encodeURIComponent(selectedResult.statement_id)}`}
                 className="btn btn-secondary btn-sm"
               >
                 Create Exception
@@ -340,29 +317,28 @@ export function ReconciliationResults() {
           ) : (
             <div className="banner banner-success" role="status">
               <span>
-                <strong>Verified Match:</strong> All computed and stated values match exactly in
-                integer paise.
+                <strong>No Discrepancies:</strong> Status is <code>{selectedResult.status}</code>.
               </span>
             </div>
           )}
 
           <Card
-            title={`Comparison — ${selectedResult.statement_reference}`}
-            description={`Contract ${selectedResult.contract_code} · Resolution date ${formatDate(selectedResult.resolution_date)} · Rule version ${selectedResult.rule_version_id ?? 'N/A'}`}
+            title={`Comparison — ${selectedResult.id}`}
+            description={`Statement ID ${selectedResult.statement_id}`}
             actions={<StatusBadge status={selectedResult.status} />}
             noPadding
           >
             <Table
               caption="Computed vs stated comparison"
               columns={comparisonColumns}
-              rows={selectedResult.comparisons}
+              rows={selectedComparisonRows}
               getRowKey={(row) => row.field}
             />
           </Card>
 
           <Card
             title="Clause & Addendum Citations"
-            description="Expand each entry to inspect effective dates, resolution precedence rationale, and exact source excerpts."
+            description="Expand each citation to inspect clause_code, addendum_ref, and source_document_id."
           >
             <CitationList citations={selectedResult.citations} defaultExpandedFirst />
           </Card>

@@ -8,16 +8,17 @@ import {
   ErrorState,
   Input,
   MoneyAmount,
+  MoneyDifference,
+  Select,
   StatusBadge,
   Table,
-  Textarea,
   useToast,
   type TableColumn,
 } from '../components/index.ts'
 import { useCreateException, useCreateQueryDraft } from '../hooks/index.ts'
 import { parseRupeesToPaise } from '../lib/format.ts'
 import { useWorkspace } from '../lib/workspaceContext.ts'
-import type { ExceptionRecord } from '../types/api.ts'
+import type { ExceptionRead, ExceptionType } from '../types/api.ts'
 
 export function ExceptionsQueryDrafts() {
   const { exceptions, queryDrafts, reconciliations } = useWorkspace()
@@ -27,70 +28,77 @@ export function ExceptionsQueryDrafts() {
   const createException = useCreateException()
   const createQueryDraft = useCreateQueryDraft()
 
-  const initialReconId =
-    searchParams.get('reconciliationId') ?? reconciliations[0]?.id ?? ''
-
   const [selectedExcId, setSelectedExcId] = useState<string | null>(exceptions[0]?.id ?? null)
 
-  // Exception form
-  const [reconciliationId, setReconciliationId] = useState(initialReconId)
-  const [excType, setExcType] = useState('COMMISSION_OVERCHARGE')
-  const [excDescription, setExcDescription] = useState('')
-  const [excDiscrepancyRupees, setExcDiscrepancyRupees] = useState('')
+  // POST /v1/exceptions (strict ADR-006 ExceptionCreateRequest)
+  const [reconciliationId, setReconciliationId] = useState(
+    searchParams.get('reconciliationId') ?? reconciliations[0]?.id ?? '',
+  )
+  const [statementId, setStatementId] = useState(
+    searchParams.get('statementId') ?? reconciliations[0]?.statement_id ?? '',
+  )
+  const [exceptionType, setExceptionType] = useState<ExceptionType>('commission_overcharge')
+  const [statedRupees, setStatedRupees] = useState('')
+  const [computedRupees, setComputedRupees] = useState('')
+  const [clauseCode, setClauseCode] = useState('COMM-SLIDING-01')
+  const [addendumRef, setAddendumRef] = useState('')
+  const [sourceDocId, setSourceDocId] = useState('')
   const [excErrors, setExcErrors] = useState<Record<string, string>>({})
 
-  // Query draft form
-  const [cedantReference, setCedantReference] = useState('')
-  const [draftWording, setDraftWording] = useState('')
-  const [qdErrors, setQdErrors] = useState<Record<string, string>>({})
-
   const selectedException =
-    exceptions.find((e) => e.id === selectedExcId) ?? exceptions[0] ?? null
+    exceptions.find((item) => item.id === selectedExcId) ?? exceptions[0] ?? null
 
   const draftsForSelected = selectedException
-    ? queryDrafts.filter((d) => d.exception_id === selectedException.id)
+    ? queryDrafts.filter((draft) => draft.exception_id === selectedException.id)
     : []
+
+  const parsedStated = parseRupeesToPaise(statedRupees)
+  const parsedComputed = parseRupeesToPaise(computedRupees)
+  const previewDiff =
+    parsedStated !== null && parsedComputed !== null ? parsedStated - parsedComputed : null
 
   const handleCreateException = (event: FormEvent) => {
     event.preventDefault()
     const nextErrors: Record<string, string> = {}
 
-    if (!reconciliationId.trim()) {
-      nextErrors.reconciliationId = 'Reconciliation ID is required.'
-    }
-    if (!excType.trim()) nextErrors.excType = 'Exception type is required.'
-    if (!excDescription.trim()) nextErrors.excDescription = 'Description is required.'
-
-    let discrepancyPaise: number | undefined
-    if (excDiscrepancyRupees.trim()) {
-      const parsed = parseRupeesToPaise(excDiscrepancyRupees)
-      if (parsed === null) {
-        nextErrors.excDiscrepancyRupees = 'Enter a valid INR amount (max 2 decimal places).'
-      } else {
-        discrepancyPaise = parsed
-      }
+    if (!reconciliationId.trim()) nextErrors.reconciliationId = 'Reconciliation ID is required.'
+    if (!statementId.trim()) nextErrors.statementId = 'Statement ID is required.'
+    if (!clauseCode.trim()) nextErrors.clauseCode = 'Citation clause_code is required.'
+    if (parsedStated === null) nextErrors.statedRupees = 'Enter valid INR amount (max 2 decimals).'
+    if (parsedComputed === null) {
+      nextErrors.computedRupees = 'Enter valid INR amount (max 2 decimals).'
     }
 
     setExcErrors(nextErrors)
-    if (Object.keys(nextErrors).length > 0) return
+    if (Object.keys(nextErrors).length > 0 || parsedStated === null || parsedComputed === null) {
+      return
+    }
 
     createException.mutate(
       {
         reconciliation_id: reconciliationId.trim(),
-        type: excType.trim(),
-        description: excDescription.trim(),
-        discrepancy_paise: discrepancyPaise,
+        statement_id: statementId.trim(),
+        exception_type: exceptionType,
+        stated_amount_paise: parsedStated,
+        computed_amount_paise: parsedComputed,
+        // Backend strictly enforces difference_paise === stated - computed
+        difference_paise: parsedStated - parsedComputed,
+        citation: {
+          clause_code: clauseCode.trim(),
+          addendum_ref: addendumRef.trim() || null,
+          source_document_id: sourceDocId.trim() || null,
+        },
       },
       {
         onSuccess: (created) => {
           setSelectedExcId(created.id)
           pushToast({
             tone: 'success',
-            title: 'Exception recorded',
-            message: `Exception ${created.id} linked to ${created.reconciliation_id}.`,
+            title: 'Exception & query draft created',
+            message: `Exception ${created.id} created with draft ${created.query_draft.id}.`,
           })
-          setExcDescription('')
-          setExcDiscrepancyRupees('')
+          setStatedRupees('')
+          setComputedRupees('')
         },
         onError: (err) => {
           pushToast({
@@ -103,37 +111,22 @@ export function ExceptionsQueryDrafts() {
     )
   }
 
-  const handleCreateQueryDraft = (event: FormEvent) => {
-    event.preventDefault()
+  const handleFetchOrCreateQueryDraft = () => {
     if (!selectedException) return
-    const nextErrors: Record<string, string> = {}
-
-    if (!cedantReference.trim()) {
-      nextErrors.cedantReference = 'Non-personal cedant reference code is required.'
-    }
-
-    setQdErrors(nextErrors)
-    if (Object.keys(nextErrors).length > 0) return
-
     createQueryDraft.mutate(
+      { exception_id: selectedException.id },
       {
-        exception_id: selectedException.id,
-        cedant_reference: cedantReference.trim(),
-        wording: draftWording.trim() || undefined,
-      },
-      {
-        onSuccess: (created) => {
+        onSuccess: (draft) => {
           pushToast({
             tone: 'success',
-            title: 'Query draft created',
-            message: `Draft ${created.id} ready for review.`,
+            title: 'Query draft ready',
+            message: `Draft ${draft.id} loaded from POST /v1/query-drafts.`,
           })
-          setDraftWording('')
         },
         onError: (err) => {
           pushToast({
             tone: 'error',
-            title: 'Failed to create query draft',
+            title: 'Query draft request failed',
             message: err instanceof Error ? err.message : 'Request failed.',
           })
         },
@@ -150,36 +143,29 @@ export function ExceptionsQueryDrafts() {
     }
   }
 
-  const columns: TableColumn<ExceptionRecord>[] = [
+  const columns: TableColumn<ExceptionRead>[] = [
     {
       key: 'id',
       header: 'Exception',
       render: (row) => (
         <div className="stack-sm" style={{ gap: 2 }}>
-          <strong className="mono">{row.type}</strong>
+          <StatusBadge status={row.exception_type} />
           <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            {row.id} · Recon {row.reconciliation_id}
+            {row.id} · recon {row.reconciliation_id}
           </span>
         </div>
       ),
     },
     {
       key: 'statement',
-      header: 'Statement',
-      render: (row) => (
-        <span className="mono">{row.statement_reference ?? '—'}</span>
-      ),
+      header: 'Statement ID',
+      render: (row) => <span className="mono">{row.statement_id}</span>,
     },
     {
-      key: 'discrepancy',
-      header: 'Discrepancy',
+      key: 'diff',
+      header: 'Difference',
       align: 'right',
-      render: (row) =>
-        row.discrepancy_paise !== null && row.discrepancy_paise !== undefined ? (
-          <MoneyAmount paise={row.discrepancy_paise} showSign />
-        ) : (
-          <span>—</span>
-        ),
+      render: (row) => <MoneyDifference differencePaise={row.difference_paise} />,
     },
     {
       key: 'status',
@@ -194,8 +180,9 @@ export function ExceptionsQueryDrafts() {
         <div>
           <h1>Exceptions &amp; Query Drafts</h1>
           <p className="page-subtitle">
-            Track reconciliation discrepancies and review formal query drafts addressed to a
-            non-personal cedant reference code.
+            Aligned with ADR-006: <code>POST /v1/exceptions</code> returns both the exception and
+            its deterministic template <code>query_draft</code>; <code>POST /v1/query-drafts</code>{' '}
+            is idempotent by <code>exception_id</code>.
           </p>
         </div>
         <Link to="/demo" className="btn btn-secondary">
@@ -206,13 +193,13 @@ export function ExceptionsQueryDrafts() {
       <div className="grid-2">
         <Card
           title="Exceptions"
-          description="Select an exception row to inspect or create a formal query draft."
+          description="Select an exception row to inspect its formal query draft wording."
           noPadding
         >
           {exceptions.length === 0 ? (
             <EmptyState
               title="No exceptions recorded in this session"
-              description="Create an exception from a reconciliation discrepancy or load the synthetic demo scenario."
+              description="Create an exception or load the synthetic demo scenario."
             />
           ) : (
             <Table
@@ -228,48 +215,91 @@ export function ExceptionsQueryDrafts() {
 
         <Card
           title="Create Exception"
-          description="POST /v1/exceptions — opens an exception record for a discrepancy."
+          description="POST /v1/exceptions — strictly enforces difference_paise = stated − computed."
         >
           <form className="stack" onSubmit={handleCreateException} noValidate>
             {createException.isError && (
               <ErrorState error={createException.error} title="Exception creation failed" />
             )}
-            <Input
-              label="Reconciliation ID"
-              placeholder="e.g. recon-demo-2026-q1"
-              value={reconciliationId}
-              onChange={(e) => setReconciliationId(e.target.value)}
-              error={excErrors.reconciliationId}
-              required
-            />
             <div className="grid-2">
               <Input
-                label="Exception Type"
-                value={excType}
-                onChange={(e) => setExcType(e.target.value)}
-                error={excErrors.excType}
+                label="Reconciliation ID"
+                placeholder="e.g. recon-demo-2026-q1"
+                value={reconciliationId}
+                onChange={(e) => setReconciliationId(e.target.value)}
+                error={excErrors.reconciliationId}
                 required
               />
               <Input
-                label="Discrepancy (INR, Optional)"
-                inputMode="decimal"
-                placeholder="250000.00"
-                value={excDiscrepancyRupees}
-                onChange={(e) => setExcDiscrepancyRupees(e.target.value)}
-                error={excErrors.excDiscrepancyRupees}
+                label="Statement ID"
+                placeholder="e.g. stmt-demo-2026-q1"
+                value={statementId}
+                onChange={(e) => setStatementId(e.target.value)}
+                error={excErrors.statementId}
+                required
               />
             </div>
-            <Textarea
-              label="Description"
-              placeholder="Summarize the discrepancy and cite the relevant addendum."
-              value={excDescription}
-              onChange={(e) => setExcDescription(e.target.value)}
-              error={excErrors.excDescription}
-              required
-            />
+            <Select
+              label="Exception Type"
+              value={exceptionType}
+              onChange={(e) => setExceptionType(e.target.value as ExceptionType)}
+            >
+              <option value="commission_overcharge">commission_overcharge</option>
+              <option value="commission_underaccrual">commission_underaccrual</option>
+              <option value="premium_mismatch">premium_mismatch</option>
+              <option value="loss_mismatch">loss_mismatch</option>
+              <option value="needs_review">needs_review</option>
+            </Select>
+            <div className="grid-2">
+              <Input
+                label="Stated Amount (INR)"
+                inputMode="decimal"
+                placeholder="3250000.00"
+                value={statedRupees}
+                onChange={(e) => setStatedRupees(e.target.value)}
+                error={excErrors.statedRupees}
+                required
+              />
+              <Input
+                label="Computed Amount (INR)"
+                inputMode="decimal"
+                placeholder="3000000.00"
+                value={computedRupees}
+                onChange={(e) => setComputedRupees(e.target.value)}
+                error={excErrors.computedRupees}
+                required
+              />
+            </div>
+            {previewDiff !== null && (
+              <div style={{ fontSize: '0.8125rem' }}>
+                Computed difference:{' '}
+                <MoneyDifference differencePaise={previewDiff} />
+              </div>
+            )}
+            <div className="grid-3">
+              <Input
+                label="Clause Code"
+                value={clauseCode}
+                onChange={(e) => setClauseCode(e.target.value)}
+                error={excErrors.clauseCode}
+                required
+              />
+              <Input
+                label="Addendum Ref (Opt.)"
+                placeholder="ADD-2026-02"
+                value={addendumRef}
+                onChange={(e) => setAddendumRef(e.target.value)}
+              />
+              <Input
+                label="Source Doc ID (Opt.)"
+                placeholder="raw-demo-treaty-001"
+                value={sourceDocId}
+                onChange={(e) => setSourceDocId(e.target.value)}
+              />
+            </div>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <Button type="submit" variant="primary" loading={createException.isPending}>
-                Create Exception
+                Create Exception &amp; Draft
               </Button>
             </div>
           </form>
@@ -279,38 +309,58 @@ export function ExceptionsQueryDrafts() {
       {selectedException && (
         <div className="stack" style={{ gap: 20 }}>
           <Card
-            title={`Exception Detail — ${selectedException.type}`}
-            description={`ID: ${selectedException.id} · Reconciliation: ${selectedException.reconciliation_id}`}
-            actions={<StatusBadge status={selectedException.status} />}
+            title={`Exception Detail — ${selectedException.exception_type}`}
+            description={`ID: ${selectedException.id} · Reconciliation: ${selectedException.reconciliation_id} · Statement: ${selectedException.statement_id}`}
+            actions={
+              <div className="row">
+                <StatusBadge status={selectedException.status} />
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={createQueryDraft.isPending}
+                  onClick={handleFetchOrCreateQueryDraft}
+                >
+                  Sync Query Draft
+                </Button>
+              </div>
+            }
           >
             <div className="stack">
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-                {selectedException.description}
-              </p>
-              {selectedException.discrepancy_paise !== null &&
-                selectedException.discrepancy_paise !== undefined && (
-                  <div>
-                    <span className="metric-label" style={{ display: 'block', marginBottom: 2 }}>
-                      Discrepancy Amount
-                    </span>
-                    <MoneyAmount
-                      paise={selectedException.discrepancy_paise}
-                      showExactPaise
-                      showSign
-                    />
-                  </div>
-                )}
+              <div className="grid-3">
+                <div>
+                  <span className="metric-label" style={{ display: 'block', marginBottom: 2 }}>
+                    Stated Amount
+                  </span>
+                  <MoneyAmount paise={selectedException.stated_amount_paise} showExactPaise />
+                </div>
+                <div>
+                  <span className="metric-label" style={{ display: 'block', marginBottom: 2 }}>
+                    Computed Amount
+                  </span>
+                  <MoneyAmount paise={selectedException.computed_amount_paise} showExactPaise />
+                </div>
+                <div>
+                  <span className="metric-label" style={{ display: 'block', marginBottom: 2 }}>
+                    Difference (Stated − Computed)
+                  </span>
+                  <MoneyDifference differencePaise={selectedException.difference_paise} />
+                </div>
+              </div>
+              <CitationList citations={[selectedException.citation]} defaultExpandedFirst />
+              {createQueryDraft.isError && (
+                <ErrorState error={createQueryDraft.error} title="Query draft request failed" />
+              )}
             </div>
           </Card>
 
           <Card
-            title="Query Draft Wording"
-            description="Formal query text prepared for review (legal wording requirements remain open in OPEN_QUESTIONS.md)."
+            title="Formal Query Draft Wording"
+            description="Deterministic template output (no LLM; legal sufficiency remains open in OPEN_QUESTIONS.md)."
           >
             {draftsForSelected.length === 0 ? (
               <EmptyState
-                title="No query drafts for this exception yet"
-                description="Generate a formal query draft below using POST /v1/query-drafts."
+                title="No query draft loaded"
+                description="Click 'Sync Query Draft' to fetch or create it via POST /v1/query-drafts."
               />
             ) : (
               <div className="stack" style={{ gap: 20 }}>
@@ -320,7 +370,8 @@ export function ExceptionsQueryDrafts() {
                       <div className="row" style={{ gap: 8 }}>
                         <strong className="mono">{draft.id}</strong>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          Cedant Ref: <code className="mono">{draft.cedant_reference}</code>
+                          Cedant: <code className="mono">{draft.cedant_ref}</code> · Statement:{' '}
+                          <code className="mono">{draft.statement_ref}</code>
                         </span>
                         <StatusBadge status={draft.status} />
                       </div>
@@ -333,44 +384,10 @@ export function ExceptionsQueryDrafts() {
                       </Button>
                     </div>
                     <pre className="query-draft-box">{draft.wording}</pre>
-                    {draft.citations && draft.citations.length > 0 && (
-                      <CitationList citations={draft.citations} />
-                    )}
                   </div>
                 ))}
               </div>
             )}
-          </Card>
-
-          <Card
-            title="Draft New Query to Cedant"
-            description="POST /v1/query-drafts — leave wording blank if the backend exception agent generates it."
-          >
-            <form className="stack" onSubmit={handleCreateQueryDraft} noValidate>
-              {createQueryDraft.isError && (
-                <ErrorState error={createQueryDraft.error} title="Query draft failed" />
-              )}
-              <Input
-                label="Cedant Reference Code"
-                placeholder="e.g. CED-SYNTH-001"
-                value={cedantReference}
-                onChange={(e) => setCedantReference(e.target.value)}
-                error={qdErrors.cedantReference}
-                hint="Non-personal identifier code only (no PII)."
-                required
-              />
-              <Textarea
-                label="Custom Wording (Optional)"
-                placeholder="Leave blank to let the backend generate formal wording from citations."
-                value={draftWording}
-                onChange={(e) => setDraftWording(e.target.value)}
-              />
-              <div className="row" style={{ justifyContent: 'flex-end' }}>
-                <Button type="submit" variant="primary" loading={createQueryDraft.isPending}>
-                  Create Query Draft
-                </Button>
-              </div>
-            </form>
           </Card>
         </div>
       )}

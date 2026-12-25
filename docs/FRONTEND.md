@@ -126,13 +126,13 @@ Note: the endpoint map above covers the 9 documented endpoints. List endpoints b
 - E5 — Components + format + theming: DONE (src/components/*, src/lib/format.ts, src/styles/*; verified integer paise/bps assertions and `npm run build`).
 - E4 and E5 have disjoint write sets and may be parallel.
 
-Verification status (local, frontend-only; backend Person D endpoints not yet implemented):
+Verification status (aligned with accepted ADR-006 on `origin/feat/person-d-api-exceptions` and Person A `StatementDocument` / `demo_overcharge.json` on `origin/feat/person-a-ingestion`):
 
 - `tsc -p tsconfig.app.json --noEmit` — PASS (0 errors)
 - `oxlint` (`npm run lint`) — PASS (0 warnings, 0 errors across 36 files)
 - `tsc -b && vite build` (`npm run build`) — PASS
-- Integer paise/bps formatting assertions (`node --experimental-strip-types`) — PASS
-- Live end-to-end API calls — not yet executed (pending Person D backend implementation).
+- Integer paise/bps formatting & ADR-006 client error-envelope assertions — PASS
+- Live end-to-end calls against running FastAPI server await merging A/D into one branch (Person B/C ports return HTTP `501` until wired).
 
 ## Non-Goals
 

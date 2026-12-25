@@ -8,7 +8,6 @@ import {
   ErrorState,
   Input,
   Modal,
-  Select,
   StatusBadge,
   Table,
   Textarea,
@@ -22,49 +21,49 @@ import {
 } from '../hooks/index.ts'
 import { formatDate } from '../lib/format.ts'
 import { useWorkspace } from '../lib/workspaceContext.ts'
-import type { ExtractionDraft, RuleVersion } from '../types/api.ts'
+import type { ExtractionDraftRead, RuleVersionRead } from '../types/api.ts'
 
 export function RuleManagement() {
-  const { extractions, ruleVersions } = useWorkspace()
+  const { extractions, ruleVersions, treaties } = useWorkspace()
   const { pushToast } = useToast()
 
   const createExtraction = useCreateExtraction()
   const decideApproval = useDecideExtractionApproval()
   const activateRuleVersion = useActivateRuleVersion()
 
-  // Create extraction draft form
-  const [contractCode, setContractCode] = useState('')
-  const [documentId, setDocumentId] = useState('')
-  const [ruleVersionId, setRuleVersionId] = useState('')
-  const [nodeKind, setNodeKind] = useState<'clause' | 'addendum' | 'statement'>('addendum')
-  const [clauseCode, setClauseCode] = useState('')
-  const [targetClauseCode, setTargetClauseCode] = useState('')
-  const [effectiveFrom, setEffectiveFrom] = useState('')
-  const [effectiveTo, setEffectiveTo] = useState('')
-  const [payloadText, setPayloadText] = useState('{\n  "override_commission_bps": 3000\n}')
+  // POST /v1/rules/extractions (strict: raw_document_id, payload)
+  const [rawDocumentId, setRawDocumentId] = useState(treaties[0]?.id ?? '')
+  const [payloadText, setPayloadText] = useState(
+    JSON.stringify(
+      {
+        contract_code: 'TL-DEMO-TREATY',
+        node_kind: 'addendum',
+        clause_code: 'ADD-2026-02',
+        target_clause_code: 'COMM-SLIDING-01',
+        version_number: 2,
+        effective_from: '2026-01-01',
+        override_commission_bps: 3000,
+      },
+      null,
+      2,
+    ),
+  )
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
 
   // Explicit confirmation modals
-  const [versionToActivate, setVersionToActivate] = useState<RuleVersion | null>(null)
+  const [versionToActivate, setVersionToActivate] = useState<RuleVersionRead | null>(null)
+  const [activateVersionInput, setActivateVersionInput] = useState('')
   const [draftDecisionTarget, setDraftDecisionTarget] = useState<{
-    draft: ExtractionDraft
+    draft: ExtractionDraftRead
     decision: 'approve' | 'reject'
   } | null>(null)
-  const [reviewerNote, setReviewerNote] = useState('')
 
   const handleCreateExtraction = (event: FormEvent) => {
     event.preventDefault()
     const nextErrors: Record<string, string> = {}
 
-    if (!contractCode.trim()) nextErrors.contractCode = 'Contract code is required.'
-    if (!documentId.trim()) nextErrors.documentId = 'Source document ID is required.'
-    if (!clauseCode.trim()) nextErrors.clauseCode = 'Clause or addendum code is required.'
-    if (!effectiveFrom) nextErrors.effectiveFrom = 'Effective start date is required.'
-    if (nodeKind === 'addendum' && !targetClauseCode.trim()) {
-      nextErrors.targetClauseCode = 'Addenda must specify a target clause code.'
-    }
-    if (effectiveTo && effectiveFrom && effectiveTo < effectiveFrom) {
-      nextErrors.effectiveTo = 'End date cannot precede effective start date.'
+    if (!rawDocumentId.trim()) {
+      nextErrors.rawDocumentId = 'Raw document ID is required.'
     }
 
     let parsedPayload: Record<string, unknown> = {}
@@ -84,14 +83,7 @@ export function RuleManagement() {
 
     createExtraction.mutate(
       {
-        contract_code: contractCode.trim(),
-        document_id: documentId.trim(),
-        rule_version_id: ruleVersionId.trim() || null,
-        node_kind: nodeKind,
-        clause_code: clauseCode.trim(),
-        target_clause_code: nodeKind === 'addendum' ? targetClauseCode.trim() : null,
-        effective_from: effectiveFrom,
-        effective_to: effectiveTo || null,
+        raw_document_id: rawDocumentId.trim(),
         payload: parsedPayload,
       },
       {
@@ -99,13 +91,8 @@ export function RuleManagement() {
           pushToast({
             tone: 'success',
             title: 'Extraction draft created',
-            message: `${created.clause_code} entered pending review.`,
+            message: `Draft ${created.id} entered pending review.`,
           })
-          setClauseCode('')
-          setTargetClauseCode('')
-          setDocumentId('')
-          setEffectiveFrom('')
-          setEffectiveTo('')
         },
         onError: (err) => {
           pushToast({
@@ -124,25 +111,21 @@ export function RuleManagement() {
     decideApproval.mutate(
       {
         extractionId: draft.id,
-        decision: {
-          decision,
-          reviewer_note: reviewerNote.trim() || undefined,
-        },
+        decision: { decision },
       },
       {
         onSuccess: (res) => {
           pushToast({
             tone: 'success',
             title: res.status === 'approved' ? 'Draft approved' : 'Draft rejected',
-            message: `${draft.clause_code} is now in terminal state "${res.status}".`,
+            message: `Draft ${res.id} is now in terminal state "${res.status}".`,
           })
           setDraftDecisionTarget(null)
-          setReviewerNote('')
         },
         onError: (err) => {
           pushToast({
             tone: 'error',
-            title: 'Approval request failed',
+            title: 'Approval decision failed',
             message: err instanceof Error ? err.message : 'Request failed.',
           })
         },
@@ -164,66 +147,64 @@ export function RuleManagement() {
       onError: (err) => {
         pushToast({
           tone: 'error',
-          title: 'Activation blocked by backend',
+          title: 'Activation failed',
           message: err instanceof Error ? err.message : 'Request failed.',
         })
       },
     })
   }
 
-  const isEligibleForActivation = (version: RuleVersion): boolean => {
-    return (
-      version.status !== 'active' &&
-      version.status !== 'superseded' &&
-      version.pending_count === 0 &&
-      version.rejected_count === 0 &&
-      version.approved_count > 0
-    )
+  const handleActivateById = (event: FormEvent) => {
+    event.preventDefault()
+    const id = activateVersionInput.trim()
+    if (!id) return
+    setVersionToActivate({
+      id,
+      contract_code: 'Pending server confirmation',
+      version_number: 0,
+      status: 'inactive',
+      activated_at: null,
+    })
   }
 
-  const draftColumns: TableColumn<ExtractionDraft>[] = [
+  const draftColumns: TableColumn<ExtractionDraftRead>[] = [
     {
-      key: 'code',
-      header: 'Clause / Addendum',
-      render: (row) => (
-        <div className="stack-sm" style={{ gap: 2 }}>
-          <div className="row" style={{ gap: 6 }}>
-            <Badge tone={row.node_kind === 'addendum' ? 'info' : 'neutral'}>{row.node_kind}</Badge>
-            <strong className="mono">{row.clause_code}</strong>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              v{row.version_number}
+      key: 'id',
+      header: 'Draft',
+      render: (row) => {
+        const clauseCode = typeof row.payload.clause_code === 'string' ? row.payload.clause_code : null
+        const nodeKind = typeof row.payload.node_kind === 'string' ? row.payload.node_kind : 'draft'
+        return (
+          <div className="stack-sm" style={{ gap: 2 }}>
+            <div className="row" style={{ gap: 6 }}>
+              <Badge tone={nodeKind === 'addendum' ? 'info' : 'neutral'}>{nodeKind}</Badge>
+              <strong className="mono">{clauseCode ?? row.id}</strong>
+            </div>
+            <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              {row.id} · doc {row.raw_document_id}
             </span>
           </div>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            {row.contract_code}
-            {row.target_clause_code ? ` → overrides ${row.target_clause_code}` : ''}
-          </span>
-        </div>
-      ),
+        )
+      },
     },
     {
       key: 'effective',
-      header: 'Effective Window',
-      render: (row) => (
-        <span className="tabular">
-          {formatDate(row.effective_from)} → {formatDate(row.effective_to)}
-        </span>
-      ),
-    },
-    {
-      key: 'source',
-      header: 'Source',
-      render: (row) => (
-        <div className="stack-sm" style={{ gap: 2 }}>
-          <span>{row.source_reference ?? '—'}</span>
-          {row.model_provider && (
-            <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              {row.model_provider}
-              {row.model_version ? ` / ${row.model_version}` : ''}
-            </span>
-          )}
-        </div>
-      ),
+      header: 'Payload Summary',
+      render: (row) => {
+        const effFrom = typeof row.payload.effective_from === 'string' ? row.payload.effective_from : null
+        const rateBps =
+          typeof row.payload.override_commission_bps === 'number'
+            ? row.payload.override_commission_bps
+            : typeof row.payload.base_commission_bps === 'number'
+              ? row.payload.base_commission_bps
+              : null
+        return (
+          <span className="tabular" style={{ fontSize: '0.8125rem' }}>
+            {effFrom ? `from ${formatDate(effFrom)}` : '—'}
+            {rateBps !== null ? ` · ${rateBps} bps` : ''}
+          </span>
+        )
+      },
     },
     {
       key: 'status',
@@ -247,20 +228,14 @@ export function RuleManagement() {
             <Button
               size="sm"
               variant="primary"
-              onClick={() => {
-                setReviewerNote('')
-                setDraftDecisionTarget({ draft: row, decision: 'approve' })
-              }}
+              onClick={() => setDraftDecisionTarget({ draft: row, decision: 'approve' })}
             >
               Approve
             </Button>
             <Button
               size="sm"
               variant="danger"
-              onClick={() => {
-                setReviewerNote('')
-                setDraftDecisionTarget({ draft: row, decision: 'reject' })
-              }}
+              onClick={() => setDraftDecisionTarget({ draft: row, decision: 'reject' })}
             >
               Reject
             </Button>
@@ -270,7 +245,7 @@ export function RuleManagement() {
     },
   ]
 
-  const versionColumns: TableColumn<RuleVersion>[] = [
+  const versionColumns: TableColumn<RuleVersionRead>[] = [
     {
       key: 'version',
       header: 'Rule Version',
@@ -286,29 +261,16 @@ export function RuleManagement() {
       ),
     },
     {
-      key: 'effective',
-      header: 'Effective Window',
-      render: (row) => (
-        <span className="tabular">
-          {formatDate(row.effective_from)} → {formatDate(row.effective_to)}
-        </span>
-      ),
-    },
-    {
-      key: 'counts',
-      header: 'Draft Approvals',
-      render: (row) => (
-        <span className="tabular" style={{ fontSize: '0.8125rem' }}>
-          <strong>{row.approved_count}</strong> approved ·{' '}
-          <strong>{row.pending_count}</strong> pending ·{' '}
-          <strong>{row.rejected_count}</strong> rejected
-        </span>
-      ),
-    },
-    {
       key: 'status',
       header: 'Status',
       render: (row) => <StatusBadge status={row.status} />,
+    },
+    {
+      key: 'activated',
+      header: 'Activated At',
+      render: (row) => (
+        <span className="tabular">{row.activated_at ? formatDate(row.activated_at) : '—'}</span>
+      ),
     },
     {
       key: 'actions',
@@ -318,29 +280,13 @@ export function RuleManagement() {
         if (row.status === 'active') {
           return (
             <span style={{ fontSize: '0.75rem', color: 'var(--status-success-text)' }}>
-              Active {row.activated_at ? `(${formatDate(row.activated_at)})` : ''}
+              Active
             </span>
           )
         }
-        if (row.status === 'superseded') {
-          return (
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Superseded</span>
-          )
-        }
-        const eligible = isEligibleForActivation(row)
         return (
-          <Button
-            size="sm"
-            variant={eligible ? 'primary' : 'secondary'}
-            disabled={!eligible}
-            title={
-              eligible
-                ? 'All contained extraction drafts are approved.'
-                : 'Activation is blocked until every contained draft is approved and none are rejected.'
-            }
-            onClick={() => setVersionToActivate(row)}
-          >
-            {eligible ? 'Activate Version' : 'Blocked by Gate'}
+          <Button size="sm" variant="primary" onClick={() => setVersionToActivate(row)}>
+            Activate Version
           </Button>
         )
       },
@@ -353,8 +299,8 @@ export function RuleManagement() {
         <div>
           <h1>Rule Management</h1>
           <p className="page-subtitle">
-            Human-in-the-loop approval gate for LLM-extracted clauses and addenda. Draft transitions
-            are terminal (pending → approved or rejected).
+            Human-in-the-loop approval gate (ADR-003). Draft decisions require the{' '}
+            <code>analyst</code> role; rule version activation requires the <code>admin</code> role.
           </p>
         </div>
         <Link to="/demo" className="btn btn-secondary">
@@ -364,15 +310,16 @@ export function RuleManagement() {
 
       <div className="banner banner-warning" role="note">
         <span>
-          <strong>Approval Gate Invariant (ADR-003):</strong> A <code>RuleVersion</code> can only
-          be activated once <strong>every</strong> contained extraction draft is approved (zero
-          pending, zero rejected). Activation is always an explicit confirmed operation.
+          <strong>Backend authority (ADR-003 &amp; ADR-006):</strong> The server enforces that all
+          contained extraction drafts are approved before activation and rejects non-admin activation
+          requests with HTTP <code>403</code>. Person B service ports return <code>501</code> until
+          wired.
         </span>
       </div>
 
       <Card
         title="Rule Versions"
-        description="POST /v1/rule-versions/{version_id}/activate — explicitly gated with confirmation modal."
+        description="POST /v1/rule-versions/{version_id}/activate — requires admin role & explicit confirmation."
         noPadding
       >
         {activateRuleVersion.isError && (
@@ -383,7 +330,7 @@ export function RuleManagement() {
         {ruleVersions.length === 0 ? (
           <EmptyState
             title="No rule versions in this session"
-            description="Create an extraction draft below or load the synthetic demo scenario to inspect approval gating."
+            description="Load the synthetic demo scenario or trigger activation by version ID below."
           />
         ) : (
           <Table
@@ -393,11 +340,33 @@ export function RuleManagement() {
             getRowKey={(row) => row.id}
           />
         )}
+        <form
+          onSubmit={handleActivateById}
+          className="row"
+          style={{
+            padding: '12px 20px',
+            borderTop: '1px solid var(--border-subtle)',
+            background: 'var(--bg-subtle)',
+            alignItems: 'flex-end',
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <Input
+              label="Activate Rule Version by ID"
+              placeholder="e.g. rv-demo-v2"
+              value={activateVersionInput}
+              onChange={(e) => setActivateVersionInput(e.target.value)}
+            />
+          </div>
+          <Button type="submit" variant="secondary" disabled={!activateVersionInput.trim()}>
+            Request Activation…
+          </Button>
+        </form>
       </Card>
 
       <Card
         title="Extraction Drafts"
-        description="POST /v1/rules/approvals/{extraction_id} — review provisional LLM outputs before promotion."
+        description="POST /v1/rules/approvals/{extraction_id} — body: { decision: 'approve' | 'reject' }."
         noPadding
       >
         {extractions.length === 0 ? (
@@ -417,84 +386,22 @@ export function RuleManagement() {
 
       <Card
         title="Create Extraction Draft"
-        description="POST /v1/rules/extractions — creates a pending ExtractionDraft (never auto-approved)."
+        description="POST /v1/rules/extractions — strict payload { raw_document_id, payload }."
       >
         <form className="stack" onSubmit={handleCreateExtraction} noValidate>
           {createExtraction.isError && (
             <ErrorState error={createExtraction.error} title="Draft creation failed" />
           )}
-          <div className="grid-3">
-            <Input
-              label="Contract Code"
-              placeholder="e.g. QS-2026-DEMO-01"
-              value={contractCode}
-              onChange={(e) => setContractCode(e.target.value)}
-              error={formErrors.contractCode}
-              required
-            />
-            <Input
-              label="Document ID"
-              placeholder="e.g. doc-addendum-02"
-              value={documentId}
-              onChange={(e) => setDocumentId(e.target.value)}
-              error={formErrors.documentId}
-              required
-            />
-            <Input
-              label="Rule Version ID (Optional)"
-              placeholder="e.g. rv-2026-v2"
-              value={ruleVersionId}
-              onChange={(e) => setRuleVersionId(e.target.value)}
-            />
-          </div>
-          <div className="grid-3">
-            <Select
-              label="Node Kind"
-              value={nodeKind}
-              onChange={(e) =>
-                setNodeKind(e.target.value as 'clause' | 'addendum' | 'statement')
-              }
-            >
-              <option value="clause">Clause</option>
-              <option value="addendum">Addendum</option>
-              <option value="statement">Statement</option>
-            </Select>
-            <Input
-              label="Clause / Addendum Code"
-              placeholder="e.g. ADD-2026-04"
-              value={clauseCode}
-              onChange={(e) => setClauseCode(e.target.value)}
-              error={formErrors.clauseCode}
-              required
-            />
-            <Input
-              label="Target Clause Code"
-              placeholder="e.g. COMM-SLIDING-01"
-              value={targetClauseCode}
-              onChange={(e) => setTargetClauseCode(e.target.value)}
-              error={formErrors.targetClauseCode}
-              hint={nodeKind === 'addendum' ? 'Required for addenda.' : 'Optional for base clauses.'}
-            />
-          </div>
-          <div className="grid-2">
-            <Input
-              label="Effective From"
-              type="date"
-              value={effectiveFrom}
-              onChange={(e) => setEffectiveFrom(e.target.value)}
-              error={formErrors.effectiveFrom}
-              required
-            />
-            <Input
-              label="Effective To (Optional)"
-              type="date"
-              value={effectiveTo}
-              onChange={(e) => setEffectiveTo(e.target.value)}
-              error={formErrors.effectiveTo}
-            />
-          </div>
+          <Input
+            label="Raw Document ID"
+            placeholder="e.g. raw-demo-treaty-001"
+            value={rawDocumentId}
+            onChange={(e) => setRawDocumentId(e.target.value)}
+            error={formErrors.rawDocumentId}
+            required
+          />
           <Textarea
-            label="Extracted Structured Payload (JSON)"
+            label="Extraction Payload (JSON object)"
             value={payloadText}
             onChange={(e) => setPayloadText(e.target.value)}
             error={formErrors.payloadText}
@@ -503,13 +410,12 @@ export function RuleManagement() {
           />
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button type="submit" variant="primary" loading={createExtraction.isPending}>
-              Submit Pending Draft
+              Submit Extraction Draft
             </Button>
           </div>
         </form>
       </Card>
 
-      {/* Approve / Reject confirmation modal */}
       <Modal
         open={Boolean(draftDecisionTarget)}
         title={
@@ -537,20 +443,12 @@ export function RuleManagement() {
         {draftDecisionTarget && (
           <div className="stack">
             <p>
-              You are about to{' '}
-              <strong>
-                {draftDecisionTarget.decision === 'approve' ? 'approve' : 'reject'}
-              </strong>{' '}
-              <code className="mono">{draftDecisionTarget.draft.clause_code}</code> (
-              {draftDecisionTarget.draft.node_kind} v{draftDecisionTarget.draft.version_number}) for
-              contract <code className="mono">{draftDecisionTarget.draft.contract_code}</code>.
+              Send{' '}
+              <code>
+                {'{ "decision": "' + draftDecisionTarget.decision + '" }'}
+              </code>{' '}
+              for draft <code className="mono">{draftDecisionTarget.draft.id}</code>?
             </p>
-            <Textarea
-              label="Reviewer Note (Optional)"
-              placeholder="Document verification rationale (avoid PII)."
-              value={reviewerNote}
-              onChange={(e) => setReviewerNote(e.target.value)}
-            />
             {decideApproval.isError && (
               <ErrorState error={decideApproval.error} title="Decision failed" />
             )}
@@ -558,11 +456,10 @@ export function RuleManagement() {
         )}
       </Modal>
 
-      {/* Rule Version Activation confirm modal */}
       <Modal
         open={Boolean(versionToActivate)}
         title="Confirm Rule Version Activation"
-        description="Explicit activation promotes this rule version for deterministic reconciliation."
+        description="Requires admin role. Backend validates that all contained drafts are approved."
         onClose={() => setVersionToActivate(null)}
         footer={
           <>
@@ -582,19 +479,9 @@ export function RuleManagement() {
         {versionToActivate && (
           <div className="stack">
             <p>
-              Activate{' '}
-              <strong className="mono">
-                {versionToActivate.contract_code} v{versionToActivate.version_number}
-              </strong>{' '}
-              (effective {formatDate(versionToActivate.effective_from)})?
+              Explicitly activate rule version{' '}
+              <strong className="mono">{versionToActivate.id}</strong>?
             </p>
-            <div className="banner banner-info">
-              <span>
-                All <strong>{versionToActivate.approved_count}</strong> contained extraction drafts
-                are approved (0 pending, 0 rejected). Any previously active version for this
-                contract will be preserved as superseded rather than overwritten.
-              </span>
-            </div>
             {activateRuleVersion.isError && (
               <ErrorState error={activateRuleVersion.error} title="Activation failed" />
             )}

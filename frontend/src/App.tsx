@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router'
-import { Badge, Button } from './components/index.ts'
+import { getApiBaseUrl, getApiBearerToken, setApiBearerToken } from './api/client.ts'
+import { Badge, Button, Input, Modal, useToast } from './components/index.ts'
 import { useTheme } from './hooks/index.ts'
-import { getApiBaseUrl } from './api/client.ts'
 import { useWorkspace } from './lib/workspaceContext.ts'
 import {
   Dashboard,
@@ -23,17 +23,37 @@ const PAGE_TITLES: Record<string, string> = {
 function App() {
   const location = useLocation()
   const { theme, toggleTheme } = useTheme()
+  const { pushToast } = useToast()
   const { extractions, reconciliations, exceptions, demoLoaded } = useWorkspace()
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
+  // In-memory Bearer token modal for TL_AUTH_MODE=bearer (never saved to localStorage)
+  const [authModalOpen, setAuthModalOpen] = useState(false)
+  const [tokenDraft, setTokenDraft] = useState('')
+  const [hasToken, setHasToken] = useState(() => Boolean(getApiBearerToken()))
+
   const pendingDrafts = extractions.filter((d) => d.status === 'pending').length
-  const discrepancies = reconciliations.filter((r) => r.has_discrepancy).length
+  const discrepancies = reconciliations.filter((r) => r.discrepancies.length > 0).length
   const openExceptions = exceptions.filter((e) => e.status === 'open').length
 
   const apiBase = getApiBaseUrl() || 'same-origin (/v1 proxy)'
   const currentTitle = PAGE_TITLES[location.pathname] ?? 'TreatyLedger'
 
   const closeSidebar = () => setSidebarOpen(false)
+
+  const handleSaveToken = () => {
+    setApiBearerToken(tokenDraft)
+    const active = Boolean(getApiBearerToken())
+    setHasToken(active)
+    setAuthModalOpen(false)
+    pushToast({
+      tone: 'info',
+      title: active ? 'Bearer token set in memory' : 'Bearer token cleared',
+      message: active
+        ? 'Attached as Authorization header for API requests in this tab.'
+        : 'Requests will run without an Authorization header (local mode).',
+    })
+  }
 
   return (
     <>
@@ -43,17 +63,10 @@ function App() {
 
       <div className="app-shell">
         {sidebarOpen && (
-          <div
-            className="sidebar-backdrop"
-            aria-hidden="true"
-            onClick={closeSidebar}
-          />
+          <div className="sidebar-backdrop" aria-hidden="true" onClick={closeSidebar} />
         )}
 
-        <aside
-          className={`sidebar ${sidebarOpen ? 'open' : ''}`}
-          aria-label="Primary navigation"
-        >
+        <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Primary navigation">
           <div className="brand">
             <div className="brand-mark" aria-hidden="true">
               TL
@@ -94,6 +107,7 @@ function App() {
           <div className="sidebar-footer">
             <div className="invariant-pill">INR · Integer Paise Only</div>
             <div className="invariant-pill">No PII Collected</div>
+            <div className="invariant-pill">ADR-006 Aligned</div>
             <span className="mono" style={{ fontSize: '0.6875rem', wordBreak: 'break-all' }}>
               API: {apiBase}
             </span>
@@ -119,6 +133,16 @@ function App() {
             <div className="topbar-actions">
               {demoLoaded && <Badge tone="info">Synthetic Demo Active</Badge>}
               <Button
+                variant={hasToken ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => {
+                  setTokenDraft(getApiBearerToken() ?? '')
+                  setAuthModalOpen(true)
+                }}
+              >
+                {hasToken ? 'Bearer Token Set' : 'API Auth Token'}
+              </Button>
+              <Button
                 variant="secondary"
                 size="sm"
                 onClick={toggleTheme}
@@ -141,6 +165,46 @@ function App() {
           </main>
         </div>
       </div>
+
+      <Modal
+        open={authModalOpen}
+        title="API Bearer Token (In-Memory Only)"
+        description="Optional token for backend TL_AUTH_MODE=bearer (never saved to localStorage)."
+        onClose={() => setAuthModalOpen(false)}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setTokenDraft('')
+                setApiBearerToken(null)
+                setHasToken(false)
+                setAuthModalOpen(false)
+              }}
+            >
+              Clear Token
+            </Button>
+            <Button variant="secondary" onClick={() => setAuthModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={handleSaveToken}>
+              Save Token
+            </Button>
+          </>
+        }
+      >
+        <div className="stack">
+          <Input
+            label="Bearer Token"
+            type="password"
+            autoComplete="off"
+            placeholder="Paste TL_API_TOKEN_ANALYST or TL_API_TOKEN_ADMIN"
+            value={tokenDraft}
+            onChange={(e) => setTokenDraft(e.target.value)}
+            hint="Leave blank when running against backend TL_AUTH_MODE=local."
+          />
+        </div>
+      </Modal>
     </>
   )
 }
