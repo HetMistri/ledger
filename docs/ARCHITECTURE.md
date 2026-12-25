@@ -57,7 +57,7 @@ The statement states a 32.5% commission (325,000,000 paise) on a premium of 1,00
 | POST | /v1/exceptions | Create an exception (e.g., on discrepancy) |
 | POST | /v1/query-drafts | Create a query draft for an exception |
 
-Open API contract items: list endpoints (GET /v1/treaties, /v1/statements, /v1/rules/extractions, /v1/rule-versions, /v1/reconcile, /v1/exceptions, /v1/query-drafts) and full request/response schemas beyond the entity sketch are unresolved (see docs/OPEN_QUESTIONS.md and docs/FRONTEND.md).
+Implemented API contract: `ADR-006` (Accepted) fixes auth mode (`TL_AUTH_MODE=local|bearer`), the `{"error": {"code", "message", "details"}}` envelope, strict snake_case schemas with integer paise, and `501 service_not_available` for B/C-dependent endpoints via `app/api/ports.py`. List endpoints beyond these 9 are deferred. `POST /v1/treaties` accepts raw `application/octet-stream` bytes with a `filename` query parameter (no multipart dependency approved). D2 adds `ExceptionRecord` and `QueryDraft` tables (`0002_exceptions_query_drafts`) with deterministic template query wording (integer paise-to-INR formatting; legal sufficiency open).
 
 ## Data Model Sketch
 

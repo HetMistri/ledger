@@ -13,7 +13,7 @@ Resolved (MVP scope) — approved 2026-12-25: reference-only ingestion (accessio
 Open — pending final approval (see ADR-001).
 
 ### Auth model (roles analyst/admin for the endpoint permission assumptions)
-Partially resolved — approved 2026-12-25: no auth implementation in Phase 2; endpoints designed to deny by default when auth middleware is added in Phase 6. Analyst/admin roles remain Open.
+Resolved (MVP) — approved 2026-12-25 (ADR-006 Accepted): `TL_AUTH_MODE=local|bearer`; single `AuthContext` dependency; static `analyst`/`admin` tokens compared with `hmac.compare_digest`; deny-by-default `401`/`403` in bearer mode; non-PII `actor_id`; `/` and `/health` unauthenticated. Real user identity / SSO / PII-bearing auth remains Open.
 
 ### Concurrency control for rule version activation (row locking where invariant needs)
 Open — pending final approval.
@@ -25,16 +25,16 @@ Partially resolved (MVP storage baseline) — approved 2026-12-25: private non-p
 Open — pending final approval.
 
 ### Query draft wording requirements (legal sufficiency)
-Open — pending final approval.
+Partially resolved — approved 2026-12-25 (ADR-006 Accepted): deterministic template wording with integer paise-to-INR formatting (no LLM, no external delivery; demo overcharge 25,000,000 paise / 250,000 INR). Legal sufficiency of the template remains Open.
 
 ### List endpoints beyond the 9 documented
-Open — pending final approval.
+Resolved (MVP) — approved 2026-12-25 (ADR-006 Accepted): deferred; D1 MVP exposes strictly the 9 documented `/v1/*` endpoints.
 
 ### Request/response field names beyond the entity sketch
-Partially resolved for A1 (`POST /v1/treaties`, `POST /v1/statements`) — approved 2026-12-25; remaining endpoints Open.
+Resolved (MVP) — approved 2026-12-25 (ADR-006 Accepted): strict snake_case Pydantic v2 schemas in `backend/app/api/schemas.py` and `backend/app/exceptions/schemas.py`, integer paise INR only, reusing Person A's statement/EDGAR schemas.
 
 ### Error response codes for all endpoints
-Partially resolved for A1 (`400`, `409`, `413`, `415`, `422`) — approved 2026-12-25; remaining endpoints Open.
+Resolved (MVP) — approved 2026-12-25 (ADR-006 Accepted): `{"error": {"code", "message", "details"}}` with `400/401/403/404/409/413/415/422/501/500`; sanitized messages, no payload or PII echoed.
 
 ### Money display units
 Resolved — approved 2026-12-25 (ADR-004 Accepted): integer paise (INR) internally and at ingest; decimal display units only at presentation boundaries.
@@ -46,7 +46,7 @@ Resolved — ADR-001 defines the backend stack (Accepted); ADR-005 defines the f
 Open — pending final approval.
 
 ### Demo fixture location and whether demo mode requires auth
-Partially resolved — fixture location approved 2026-12-25: `backend/tests/fixtures/statements/` (importable for demo/tests). Whether demo mode requires auth remains Open.
+Resolved (MVP) — fixture location approved 2026-12-25: `backend/tests/fixtures/statements/` (importable for demo/tests); `TL_AUTH_MODE=local` (default) is the unauthenticated local demo mode, `bearer` denies by default (ADR-006 Accepted).
 
 ### Cedant reference semantics (is it PII?)
 Resolved (MVP) — approved 2026-12-25: `cedant_ref` must be a non-PII code; no personal information collected or stored.

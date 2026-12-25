@@ -1,18 +1,24 @@
-"""Application settings — planned scaffolding only.
+from __future__ import annotations
 
-All tech choices: Recommended — pending final approval.
-"""
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
 
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    DATABASE_URL: str
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    DATABASE_URL: str = "sqlite:///./treatyledger.db"
     API_V1_STR: str = "/v1"
     PROJECT_NAME: str = "TreatyLedger"
+    PRIVATE_STORAGE_DIR: Path = Path("./private_storage")
+    TL_AUTH_MODE: Literal["local", "bearer"] = "local"
+    TL_API_TOKEN_ANALYST: str | None = None
+    TL_API_TOKEN_ADMIN: str | None = None
 
-    class Config:
-        env_file = ".env"
 
-
-settings = Settings()
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

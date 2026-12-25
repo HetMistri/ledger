@@ -86,4 +86,4 @@ Or start both services via `./start.sh` (Unix) or `.\start.ps1` (Windows).
 
 ## Status
 
-Scaffolding in place (Docker, start scripts, Vite frontend). Person A ingestion, statement schema, SQLAlchemy base/models, and initial Alembic migration are implemented and verified with pytest (`backend/tests/`); remaining phases are not yet implemented.
+Scaffolding in place (Docker, start scripts, Vite frontend). Person A ingestion, statement schema, SQLAlchemy base/models, initial Alembic migration, Person D API surface (ADR-006), exception/query-draft agent, and migration `0002_exceptions_query_drafts` are implemented and verified (`uv run pytest -q`: 101 passed, 1 POSIX-only skip; `ruff`, `mypy app`, `alembic upgrade head --sql` clean). Person B/C modules and the full demo run remain pending; five B/C-dependent endpoints return `501 service_not_available`.

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
+from app.exceptions import models as exception_models  # noqa: F401
 from app.ingestion.service import IngestionService
 from app.ingestion.storage import PrivateBlobStore
 

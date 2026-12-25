@@ -1,8 +1,4 @@
-"""Alembic environment — planned scaffolding only.
-
-Configured off DATABASE_URL; target_metadata is a placeholder until SQLAlchemy
-models are defined. All tech choices: Recommended — pending final approval.
-"""
+"""Alembic environment configured from DATABASE_URL with all SQLAlchemy models registered."""
 
 import os
 import sys
@@ -17,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.db import models  # noqa: F401
 from app.db.base import Base
+from app.exceptions import models as exception_models  # noqa: F401
 
 config = context.config
 
