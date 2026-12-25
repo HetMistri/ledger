@@ -72,8 +72,8 @@ echo "==> Starting Vite development server..."
 echo "==> Press Ctrl+C to stop all services."
 echo
 
-npm run dev
-```
+npm run dev &
+FRONTEND_PID=$!
 
 # Monitor frontend. If it exits, cleanup runs automatically.
 wait "${FRONTEND_PID}"

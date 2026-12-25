@@ -16,12 +16,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Python dependencies
-COPY backend/pyproject.toml ./pyproject.toml
-RUN pip install uv && uv pip install --system -r pyproject.toml
-
-# Application code
-COPY backend/ ./backend/
+# Python dependencies and application code
+# Copy the backend to /app so that "." is the project root (pyproject.toml + app/),
+# which allows `uv pip install --system .` to build and install the project + deps.
+COPY backend/ ./
+RUN pip install uv && uv pip install --system .
 
 EXPOSE 8000
 

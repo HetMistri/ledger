@@ -39,9 +39,23 @@ chmod +x start.sh
 ./start.sh
 ```
 
-Runs the backend in the background (`uv sync`, `uv run alembic upgrade head`,
-`uv run uvicorn app.main:app --reload`) and the Vite frontend in the foreground.
-Ctrl+C stops both via the EXIT trap.
+`start.sh` runs the backend stack with Docker Compose from `backend/` (Compose
+resolves the repository-root `docker-compose.yml`, which builds the `backend`
+image and starts `db` + `backend`), then runs the Vite frontend in the foreground:
+`npm install` only when `frontend/node_modules` is missing, otherwise `npm run dev`.
+
+Ctrl+C stops the frontend and runs `docker compose down` through the EXIT trap.
+
+The backend runs inside its container. The image starts uvicorn directly and does
+not run Alembic migrations, so if the schema is not already at head, apply them
+separately. To run the backend directly on the host instead (no Docker), create
+`backend/.env` from `backend/.env.example` and run, from `backend/`:
+
+```bash
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
 
 ### Windows (PowerShell)
 
@@ -49,23 +63,29 @@ Ctrl+C stops both via the EXIT trap.
 .\start.ps1
 ```
 
-Backend runs as a background job; the frontend runs in the foreground. Press any key
-to stop both jobs.
+`start.ps1` does not use Docker: it runs the backend directly with uv as a
+background job (`uv sync`, `uv run alembic upgrade head`,
+`uv run uvicorn app.main:app --reload`) and the frontend in the foreground
+(`npm install` then `npm run dev`). Cleanup stops the backend job when the script
+exits; Ctrl+C interrupts the foreground frontend.
 
 ### Docker Compose (backend + database only)
+
+Run from the repository root:
 
 ```bash
 docker compose up --build
 ```
 
-The `backend` service builds from `backend/Dockerfile` with build context `.` (root).
-Backend: `http://localhost:8000` (health: `GET /health`). The `backend` service builds
-from `backend/Dockerfile` with build context `.` (see `docker-compose.yml`). Frontend runs
-locally via `npm install && npm run dev` with the Vite `/v1` -> `http://localhost:8000` proxy.
+The `backend` service builds from `backend/Dockerfile` with build context `.`
+(the repository root) and waits for `db` (Postgres 16) to report healthy.
+Backend: `http://localhost:8000` (health: `GET /health`). The frontend is not
+containerized; run it locally with `npm install && npm run dev` from `frontend/`
+with the Vite `/v1` -> `http://localhost:8000` proxy.
 
 ## Notes
 
-- `docker-compose.yml` defines `db` (postgres:15) and `backend` services; the frontend
+- `docker-compose.yml` defines `db` (postgres:16) and `backend` services; the frontend
   is intentionally not containerized (dev-mode local via npm).
 - This is scaffolding only: file paths and contents are planned and may change before
   final approval.
