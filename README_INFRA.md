@@ -7,9 +7,8 @@ documentation.
 
 Status: backend implemented (FastAPI API, ingestion, extraction/rule graph, deterministic
 engine, exceptions/query drafts); frontend implemented (React 19 + Vite + TypeScript).
-`pytest -q` passes 127 tests, engine `unittest` passes 25/25, and offline
-`alembic upgrade head --sql` succeeds. Five B/C-dependent API endpoints return
-`501 service_not_available`; the full demo run is pending B/C wiring.
+All 9 `/v1` endpoints are live and backed by the database.
+The backend container applies Alembic migrations before it starts serving.
 
 Technology choices follow ADR-001 (stack, Accepted), ADR-004 (money, Accepted), and
 ADR-006 (API contract, Accepted). ADR-002 (version resolution), ADR-003 (approval gate),

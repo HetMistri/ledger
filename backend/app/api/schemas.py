@@ -64,6 +64,7 @@ class ExtractionDraftRead(StrictApiModel):
     raw_document_id: str
     status: Literal["pending", "approved", "rejected"]
     payload: dict[str, Any]
+    rule_version_id: str | None = None
     created_at: datetime | None = None
 
 
@@ -88,6 +89,7 @@ class ReconciliationResultRead(StrictApiModel):
     stated_amounts: dict[str, int]
     discrepancies: list[dict[str, Any]]
     citations: list[Citation]
+    warnings: list[str] = []
     created_at: datetime | None = None
 
 

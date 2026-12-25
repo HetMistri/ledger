@@ -18,7 +18,7 @@ import {
 import { useCreateException, useCreateQueryDraft } from '../hooks/index.ts'
 import { parseRupeesToPaise } from '../lib/format.ts'
 import { useWorkspace } from '../lib/workspaceContext.ts'
-import type { ExceptionRead, ExceptionType } from '../types/api.ts'
+import { MAX_ID_LENGTH, type ExceptionRead, type ExceptionType } from '../types/api.ts'
 
 export function ExceptionsQueryDrafts() {
   const { exceptions, queryDrafts, reconciliations } = useWorkspace()
@@ -236,6 +236,7 @@ export function ExceptionsQueryDrafts() {
                 label="Reconciliation ID"
                 placeholder="e.g. recon-demo-2026-q1"
                 value={reconciliationId}
+                maxLength={MAX_ID_LENGTH}
                 onChange={(e) => setReconciliationId(e.target.value)}
                 error={excErrors.reconciliationId}
                 required
@@ -244,6 +245,7 @@ export function ExceptionsQueryDrafts() {
                 label="Statement ID"
                 placeholder="e.g. stmt-demo-2026-q1"
                 value={statementId}
+                maxLength={MAX_ID_LENGTH}
                 onChange={(e) => setStatementId(e.target.value)}
                 error={excErrors.statementId}
                 required

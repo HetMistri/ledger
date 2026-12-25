@@ -100,10 +100,14 @@ export function DemoPanel() {
     })
   }
 
+  // Only a statement the server has actually stored can be reconciled.
+  const liveStatementId = createStatement.data?.id
+
   const handleRunLiveReconcile = () => {
+    if (!liveStatementId) return
     runReconciliation.mutate(
       {
-        statement_id: DEMO_STATEMENT.id,
+        statement_id: liveStatementId,
         resolution_date: DEMO_STATEMENT.period_end,
       },
       {
@@ -111,7 +115,7 @@ export function DemoPanel() {
           pushToast({
             tone: 'success',
             title: 'Live backend reconciliation completed',
-            message: `Received ${result.id} from POST /v1/reconcile.`,
+            message: `${result.id}: ${result.status.replaceAll('_', ' ')}.`,
           })
         },
         onError: (err) => {
@@ -207,6 +211,7 @@ export function DemoPanel() {
             variant="secondary"
             loading={runReconciliation.isPending}
             onClick={handleRunLiveReconcile}
+            disabled={!liveStatementId}
           >
             Reconcile via Live API
           </Button>
@@ -222,7 +227,8 @@ export function DemoPanel() {
         <span>
           <strong>Aligned with ADR-006 &amp; Person A:</strong> <code>Ingest to Live API</code>{' '}
           calls <code>POST /v1/statements</code> directly; <code>Reconcile via Live API</code>{' '}
-          calls <code>POST /v1/reconcile</code> (returns <code>501</code> until Person C is wired).
+          calls <code>POST /v1/reconcile</code> on the ingested statement, using the rules that are
+          active on the server.
         </span>
       </div>
 

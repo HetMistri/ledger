@@ -17,12 +17,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Python dependencies and application code
-# Copy the backend to /app so that "." is the project root (pyproject.toml + app/),
-# which allows `uv pip install --system .` to build and install the project + deps.
+# Copy the backend to /app so that "." is the project root (pyproject.toml + app/).
 COPY backend/ ./
-RUN pip install uv && uv pip install --system .
+RUN pip install uv && uv sync --frozen --no-dev
 
 EXPOSE 8000
 
-# Planned entrypoint; adjust path once package layout is finalized
-CMD ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Apply migrations, then serve.
+CMD ["sh", "-c", "uv run --no-sync alembic upgrade head && uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port 8000"]

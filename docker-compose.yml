@@ -27,5 +27,3 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/treatyledger
       API_V1_STR: /v1
-    volumes:
-      - ./backend:/app/backend

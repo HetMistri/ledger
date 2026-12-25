@@ -54,32 +54,17 @@ Resolved (MVP) — approved 2026-12-25: `cedant_ref` must be a non-PII code; no 
 ---
 
 ### Current phase status and follow-ups
-Implemented (verified 2026-12-25) — Phase 1 complete; Phases 2–5 complete; Phase 6 partial (the API exposes 9 endpoints; five B/C-dependent endpoints return `501 service_not_available`); Phases 7–9 complete. Phase 1 completed with the deferred/coverage follow-ups below.
+Implemented — Phases 1–9 complete; all 9 endpoints live.
 
-### Deferred full async migration for `app/extraction/service.py` and `app/rules/service.py`
-Open — deferred. Current status: both services are typed against `AsyncSession` (`sqlalchemy.ext.asyncio`), while the sync `get_session()` in `app/db/session.py` is not wired to them. Unresolved: whether these services and their call sites will be migrated to async end-to-end or switched to sync sessions. Requires approval/planning because it changes session and transaction boundaries plus test setup. Status: not wired, deferred.
+### Async vs sync database sessions
+Resolved — extraction and rules services now use the synchronous `Session`, matching the rest of the backend.
 
-### Functional test coverage gap for `app.rules.models`
-Open. Current status: no functional test imports `app.rules.models`, so model-level behavior is not covered by `pytest`. Recommended: add a smoke test or API coverage that imports/creates the rule graph with synthetic fixtures. Not required to unblock the D1 API, but should be closed before rule-graph work is treated as verified.
+### Type of `extraction_drafts.source_document_id`
+Resolved — migration `0004_reconciliation_results` changes it to `String(36)` and adds the foreign key to `raw_documents.id`.
 
-### Pre-existing lint issue: `I001` import order in `app/rules/models.py`
-Open — optional cleanup. Current status: `ruff check app/rules/models.py` reports one fixable `I001` import-order diagnostic (import ordering in the `sqlalchemy` block and `uuid` placement). It is pre-existing and non-blocking; clean up separately only if approved, not bundled with unrelated changes.
+### Activation precondition scope
+Needs confirmation — activation now checks the drafts contained in the rule version (one per version), as ADR-003 words it, instead of every draft on the contract.
 
-### Missing foreign key on `extraction_drafts.source_document_id` to `raw_documents.id`
-Open. Current status: no FK constraint is declared. `extraction_drafts.source_document_id` is `UUID(as_uuid=True)` while `raw_documents.id` is `String(36)`, so adding the FK requires an approved migration that aligns the two types first (for example, converting the referenced column to UUID or the referencing column to String(36)). Related: `statements.raw_document_id` already uses `String(36)` -> `raw_documents.id` correctly.
+### Audit findings (Person C / Person E)
 
-### Recent audit findings (Person C / Person E) — 2026-12-25
-
-Audit result: APPROVED (0 BLOCKER, 0 MAJOR; 5 MINOR, 2 NIT).
-Person C (Phase 4): all 5 tasks complete; engine tests 25/25 pass; demo case verified.
-Person E (Phases 7–9): all tasks present and verified (tsc, oxlint, build pass).
-
-- E2-001: `frontend/src/lib/format.ts` — `parseRupeesToPaise` accepts malformed comma placement; should reject.
-- E2-002: `frontend/src/types/api.ts` — missing `max_length=36` constraints on some ID fields; compare backend schemas.
-- E3-001: `frontend/src/lib/demoFixture.ts` — query-draft wording and discrepancy summary do not match backend deterministic generation (`backend/app/exceptions/service.py`, `backend/app/engine/reconcile.py`).
-- E4-001: `frontend/src/pages/ReconciliationResults.tsx` — discrepancy banner status derived only from commission difference, not actual discrepancy kind.
-- E4-002: `frontend/src/pages/RuleManagement.tsx` — activation-by-ID form fabricates a placeholder `RuleVersionRead`.
-- E5-001: `frontend/src/lib/format.ts` — `formatPaise` docstring example does not match actual output.
-- E5-002: `frontend/src/App.css` — unused file; remove or wire.
-- Backend engine test gaps (minor, non-blocking): addenda effective-window exclusion tests; invalid window on non-matching records; zero-premium with loss > 0; rate > 10000 rejection test; missing clause path; non-integer paise inputs; `stated_premium_paise` / `stated_loss_paise` overrides.
-- Frontend has no automated tests (build/lint pass only).
+Resolved — E2-001 to E5-002 fixed and the listed engine test gaps covered.

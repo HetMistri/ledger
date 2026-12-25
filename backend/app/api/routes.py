@@ -134,7 +134,7 @@ def decide_extraction(
     auth: Annotated[AuthContext, Depends(require_role("analyst"))],
     ports: Annotated[ServicePorts, Depends(get_ports)],
 ) -> dict[str, Any]:
-    return ports.extraction.decide_extraction(
+    return ports.rule_versions.decide_extraction(
         extraction_id=extraction_id, decision=body.decision, actor_id=auth.actor_id
     )
 
@@ -146,10 +146,9 @@ def decide_extraction(
 def activate_rule_version(
     version_id: str,
     auth: Annotated[AuthContext, Depends(require_role("admin"))],
-    session: Annotated[Session, Depends(get_session)],
     ports: Annotated[ServicePorts, Depends(get_ports)],
 ) -> dict[str, Any]:
-    return ports.rule_versions.activate(version_id=version_id, actor_id=auth.actor_id, session=session)
+    return ports.rule_versions.activate(version_id=version_id, actor_id=auth.actor_id)
 
 
 @router.post("/reconcile", status_code=201, responses={201: {"model": ReconciliationResultRead}})

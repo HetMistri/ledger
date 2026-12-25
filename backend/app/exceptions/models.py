@@ -4,10 +4,10 @@ from datetime import datetime
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
-    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -44,9 +44,9 @@ class ExceptionRecord(Base):
         String(36), ForeignKey("statements.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     exception_type: Mapped[str] = mapped_column(String(32), nullable=False)
-    stated_amount_paise: Mapped[int] = mapped_column(Integer, nullable=False)
-    computed_amount_paise: Mapped[int] = mapped_column(Integer, nullable=False)
-    difference_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    stated_amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    computed_amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    difference_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
     citation_json: Mapped[dict] = mapped_column(JSON, nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
     created_at: Mapped[datetime] = mapped_column(

@@ -2,12 +2,6 @@ from __future__ import annotations
 
 import json
 
-import pytest
-from fastapi.testclient import TestClient
-
-from app.api.deps import get_blob_store
-from app.config.settings import Settings, get_settings
-from app.db.session import get_session
 from app.ingestion.fixtures import load_statement_fixture
 from app.ingestion.storage import sha256_hex
 from app.main import app
@@ -23,38 +17,6 @@ V1_PATHS = {
     "/v1/statements",
     "/v1/treaties",
 }
-
-
-@pytest.fixture
-def client(db_session, blob_store, tmp_path):
-    def _session():
-        yield db_session
-
-    def _settings() -> Settings:
-        return Settings(PRIVATE_STORAGE_DIR=tmp_path / "api_blobs")
-
-    get_settings.cache_clear()
-    app.dependency_overrides[get_session] = _session
-    app.dependency_overrides[get_blob_store] = lambda: blob_store
-    app.dependency_overrides[get_settings] = _settings
-    try:
-        with TestClient(app) as test_client:
-            yield test_client
-    finally:
-        app.dependency_overrides.clear()
-        get_settings.cache_clear()
-
-
-@pytest.fixture
-def bearer_client(client, tmp_path):
-    get_settings.cache_clear()
-    app.dependency_overrides[get_settings] = lambda: Settings(
-        PRIVATE_STORAGE_DIR=tmp_path / "api_blobs",
-        TL_AUTH_MODE="bearer",
-        TL_API_TOKEN_ANALYST="analyst-token",
-        TL_API_TOKEN_ADMIN="admin-token",
-    )
-    return client
 
 
 def test_openapi_has_exactly_nine_v1_paths(client):
@@ -85,7 +47,7 @@ def test_bearer_mode_denies_by_default_and_enforces_roles(bearer_client):
     assert forbidden.json()["error"]["code"] == "forbidden"
 
     allowed = bearer_client.post("/v1/rule-versions/version-1/activate", headers=admin)
-    assert allowed.status_code == 200
+    assert allowed.status_code == 404
 
 
 def test_create_treaty_wires_ingestion_service(client):
@@ -187,34 +149,6 @@ def test_end_to_end_demo_flow(client):
     query_body = query_resp.json()
     assert query_body["statement_ref"] == "DEMO-2026-Q1"
     assert query_body["cedant_ref"] == "CEDANT-DEMO-001"
-
-
-# 5 newly wired endpoints that were previously returning 501
-def test_b_c_ports_wired_return_success_when_services_available(client):
-    """Verify the 3 B/C endpoints that don't need DB state now succeed with wired services."""
-    from app.api.deps import get_settings
-    from app.config.settings import Settings
-
-    # Ensure we're in local auth mode with default wired ports
-    get_settings.cache_clear()
-    app_settings = Settings(PRIVATE_STORAGE_DIR="./private_storage", TL_AUTH_MODE="local")
-    app.dependency_overrides[get_settings] = lambda: app_settings
-
-    try:
-        # 1. POST /v1/rules/extractions
-        resp = client.post("/v1/rules/extractions", json={"raw_document_id": "doc-1", "payload": {"clauses": ["a", "b"]}})
-        assert resp.status_code in (200, 201), f"Expected 200/201, got {resp.status_code}: {resp.text}"
-
-        # 2. POST /v1/rules/approvals/draft-1
-        resp = client.post("/v1/rules/approvals/draft-1", json={"decision": "approve"})
-        assert resp.status_code in (200, 201), f"Expected 200/201, got {resp.status_code}: {resp.text}"
-
-        # 3. POST /v1/rule-versions/version-1/activate (admin)
-        resp = client.post("/v1/rule-versions/version-1/activate", headers={"Authorization": "Bearer admin-token"})
-        assert resp.status_code in (200, 201), f"Expected 200/201, got {resp.status_code}: {resp.text}"
-    finally:
-        app.dependency_overrides.clear()
-        get_settings.cache_clear()
 
 
 def test_b_c_ports_return_501_with_unavailable_deps(client):

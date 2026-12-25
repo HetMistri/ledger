@@ -26,7 +26,8 @@ function formatIndianGrouping(digits: string): string {
  * Converts integer paise to a formatted display string strictly at the
  * presentation boundary using BigInt integer division and modulo.
  *
- * Example: 25_000_000 paise -> "₹2,50,000.00" (or "INR 2,50,000.00")
+ * Example: 25_000_000 paise -> "₹2,50,000.00"
+ * (with showCurrencyCode: "INR 2,50,000.00")
  */
 export function formatPaise(
   amountPaise: Paise | bigint,
@@ -70,7 +71,8 @@ export function formatPaiseExact(amountPaise: Paise): string {
   return `${formatIndianGrouping(String(Math.abs(amountPaise)))} paise`
 }
 
-const INVALID_COMMA_PATTERN = /(^,)|,$|,,|,\.|(\.-)|(-,)|(\..*,)/
+// No commas, western grouping (1,000,000) or Indian grouping (10,00,000).
+const RUPEE_PATTERN = /^-?(\d+|\d{1,3}(,\d{3})+|\d{1,2}(,\d{2})*,\d{3})(\.\d{1,2})?$/
 
 /**
  * Parses a decimal rupee string (e.g. "10000000", "250000.50", "1,00,000.25")
@@ -79,10 +81,8 @@ const INVALID_COMMA_PATTERN = /(^,)|,$|,,|,\.|(\.-)|(-,)|(\..*,)/
  */
 export function parseRupeesToPaise(input: string): Paise | null {
   const raw = input.trim()
-  if (!raw || INVALID_COMMA_PATTERN.test(raw)) return null
+  if (!RUPEE_PATTERN.test(raw)) return null
   const trimmed = raw.replaceAll(',', '')
-  if (!trimmed) return null
-  if (!/^-?\d+(\.\d{1,2})?$/.test(trimmed)) return null
 
   const isNegative = trimmed.startsWith('-')
   const unsigned = isNegative ? trimmed.slice(1) : trimmed

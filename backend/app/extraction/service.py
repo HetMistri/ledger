@@ -1,107 +1,94 @@
-"""Service layer for the TreatyLedger extraction workflow.
+"""Creates reviewable extraction drafts.
 
-LLM output is treated as a suggestion, never an authoritative business
-decision. This service validates structured extraction output against the
-appropriate Pydantic schema before persisting it as a reviewable draft.
-Invalid output raises ``ValueError`` and is never silently accepted.
+LLM output is a suggestion, never an authoritative business decision. A payload
+is validated against its schema before it is stored; invalid output is rejected.
 """
 
 from __future__ import annotations
 
 import uuid
-from typing import Literal
+from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from pydantic import BaseModel, ValidationError
+from sqlalchemy.orm import Session
 
+from app.api.errors import ApiError
+from app.db.models import RawDocument
 from app.extraction.schemas import (
     AddendumExtractionOutput,
     ClauseExtractionOutput,
     StatementExtractionOutput,
 )
 from app.rules.models import ExtractionDraft
-from app.rules.schemas import ExtractionDraftRead
 
-_DRAFT_TYPE_TO_SCHEMA: dict[str, type] = {
+_DRAFT_TYPE_TO_SCHEMA: dict[str, type[BaseModel]] = {
     "clause": ClauseExtractionOutput,
     "addendum": AddendumExtractionOutput,
     "statement": StatementExtractionOutput,
 }
 
 
+def draft_to_dict(draft: ExtractionDraft, rule_version_id: str | None = None) -> dict[str, Any]:
+    return {
+        "id": str(draft.id),
+        "raw_document_id": draft.source_document_id,
+        "status": draft.status,
+        "payload": {
+            "contract_code": draft.contract_code,
+            "draft_type": draft.draft_type,
+            **draft.extraction_payload,
+        },
+        "rule_version_id": rule_version_id,
+        "created_at": draft.created_at.isoformat() if draft.created_at else None,
+    }
+
+
 class ExtractionService:
-    """Service implementing the extraction draft workflow."""
+    def __init__(self, session: Session) -> None:
+        self.session = session
 
-    async def create_extraction_draft(
-        self,
-        contract_code: str,
-        draft_type: Literal["clause", "addendum", "statement"],
-        extraction_output: dict,
-        source_document_id: str | uuid.UUID,
-        session: AsyncSession,
-    ) -> ExtractionDraftRead:
-        """Validate LLM output and create a pending extraction draft."""
-        schema_cls = _DRAFT_TYPE_TO_SCHEMA.get(draft_type)
-        if schema_cls is None:
-            raise ValueError(f"Unknown draft_type: {draft_type!r}")
-
+    def create_extraction_draft(
+        self, *, raw_document_id: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        fields = dict(payload)
+        contract_code = fields.pop("contract_code", None)
+        draft_type = fields.pop("draft_type", None)
+        if not isinstance(contract_code, str) or not contract_code.strip():
+            raise self._invalid(["payload.contract_code: required"])
+        schema = _DRAFT_TYPE_TO_SCHEMA.get(draft_type) if isinstance(draft_type, str) else None
+        if schema is None:
+            raise self._invalid(["payload.draft_type: must be clause, addendum or statement"])
         try:
-            # pydantic v2 model_validate; type:narrowed at call site
-            validated = schema_cls.model_validate(extraction_output)  # type: ignore[attr-defined]
-        except Exception as exc:
-            raise ValueError(
-                f"Extraction output failed validation for {draft_type}: {exc}"
-            ) from exc
-
-        src_id = (
-            source_document_id
-            if isinstance(source_document_id, uuid.UUID)
-            else uuid.UUID(str(source_document_id))
-        )
+            validated = schema.model_validate(fields)
+        except ValidationError as exc:
+            # Field locations and error types only: never echo document content.
+            raise self._invalid(
+                [
+                    f"payload.{'.'.join(str(p) for p in e['loc'])}: {e['type']}"
+                    for e in exc.errors()
+                ]
+            ) from None
+        if self.session.get(RawDocument, raw_document_id) is None:
+            raise ApiError("source document not found", status_code=404, code="not_found")
 
         draft = ExtractionDraft(
-            contract_code=contract_code,
+            id=uuid.uuid4(),
+            contract_code=contract_code.strip(),
             draft_type=draft_type,
             extraction_payload=validated.model_dump(mode="json"),
-            source_document_id=src_id,
+            source_document_id=raw_document_id,
             status="pending",
         )
-        session.add(draft)
-        await session.flush()
-        await session.refresh(draft)
-        return ExtractionDraftRead.model_validate(draft)
+        self.session.add(draft)
+        self.session.commit()
+        self.session.refresh(draft)
+        return draft_to_dict(draft)
 
-    async def get_extraction_draft(
-        self,
-        extraction_id: str | uuid.UUID,
-        session: AsyncSession,
-    ) -> ExtractionDraftRead | None:
-        """Fetch a single extraction draft by id."""
-        eid = (
-            extraction_id
-            if isinstance(extraction_id, uuid.UUID)
-            else uuid.UUID(str(extraction_id))
+    @staticmethod
+    def _invalid(details: list[str]) -> ApiError:
+        return ApiError(
+            "extraction payload failed validation",
+            details=details,
+            status_code=422,
+            code="validation_error",
         )
-        draft = await session.get(ExtractionDraft, eid)
-        if draft is None:
-            return None
-        return ExtractionDraftRead.model_validate(draft)
-
-    async def list_extraction_drafts(
-        self,
-        contract_code: str,
-        status: str | None = None,
-        session: AsyncSession | None = None,
-    ) -> list[ExtractionDraftRead]:
-        """List extraction drafts for a contract, optionally filtered by status."""
-        if session is None:
-            raise ValueError("An async session is required.")
-
-        stmt = select(ExtractionDraft).where(
-            ExtractionDraft.contract_code == contract_code
-        )
-        if status is not None:
-            stmt = stmt.where(ExtractionDraft.status == status)
-        result = await session.execute(stmt)
-        drafts = result.scalars().all()
-        return [ExtractionDraftRead.model_validate(d) for d in drafts]

@@ -16,22 +16,22 @@ TreatyLedger is a reinsurance treaty and statement verifier. It ingests treaty a
 | Human Approval Gate | Every ExtractionDraft must be approved (or rejected) before its content is promoted; a RuleVersion can be active only if all contained clause/addendum extraction drafts are approved; activation is an explicit operation | ExtractionDraft → approval records; promoted RuleVersion → activation | Implemented as a state machine in `app/rules/service.py` (API endpoints 501); ADR-003 remains Proposed |
 | Query Drafter | Draft a formal query to the cedant for each Exception | Exception → QueryDraft | Implemented inside `app/exceptions/service.py` (`create_or_get_query_draft`); endpoint live |
 
-Endpoint status for the 9 documented endpoints: 4 live (`POST /v1/treaties`, `POST /v1/statements`, `POST /v1/exceptions`, `POST /v1/query-drafts`); 5 stubbed and returning `501 service_not_available` (`POST /v1/rules/extractions`, `POST /v1/rules/approvals/{extraction_id}`, `POST /v1/rule-versions/{version_id}/activate`, `POST /v1/reconcile`, `GET /v1/reconcile/{reconciliation_id}`).
+Endpoint status: All 9 `/v1` endpoints are live and backed by the database.
 
 ## Data Flow
 
 1. Ingestion: treaty files, EDGAR references, and statement JSON are accepted via `POST /v1/treaties` (raw `application/octet-stream` bytes plus a `filename` query parameter) and `POST /v1/statements` (statement JSON). EDGAR is reference-only (metadata plus checksum; no live retrieval).
 2. Store raw: each payload is stored as a `RawDocument` with a SHA-256 checksum and metadata; statement JSON is stored with its own checksum and a `Statement` row (contract, period, line items).
-3. LLM extraction: treaty clauses, addenda, and statement extraction are extracted into extraction drafts using a provider-agnostic structured-output LLM client (`app/extraction/*`). `POST /v1/rules/extractions` currently returns 501 until the extraction port is wired.
-4. Draft lifecycle: each extraction output is an `ExtractionDraft` in the pending lifecycle (`pending` → `approved` or `rejected`, both terminal). The state machine lives in `app/rules/service.py`; `POST /v1/rules/approvals/{extraction_id}` returns 501 until wired.
-5. Promotion: approved drafts are promoted to a `RuleVersion` plus `ClauseNode`/`AddendumNode` via `promote_to_rule_version` (it falls back to `date.today()` when `effective_from` is absent — see Risks).
-6. Activation: activation is explicit via `POST /v1/rule-versions/{version_id}/activate` (501 until wired). The service requires every extraction draft for the contract to be approved — stricter than ADR-003, which requires only all drafts contained in the rule version. ADR-003 remains Proposed.
+3. LLM extraction: `POST /v1/rules/extractions` takes `{raw_document_id, payload}`, where the payload carries `contract_code`, `draft_type` and the fields of the matching schema in `app/extraction/schemas.py`. Invalid payloads are rejected (422); valid ones are stored as pending `ExtractionDraft`s.
+4. Draft lifecycle: `pending` → `approved` or `rejected`, both terminal (`app/rules/service.py`); a second decision returns 409.
+5. Promotion: approving a clause or addendum draft creates an inactive `RuleVersion` holding that one node, and returns its `rule_version_id`.
+6. Activation: explicit, admin only. It requires the version's own draft to be approved and refuses (409) anything that would tie with an active rule under ADR-002. Active versions accumulate (base clause plus addenda); there is no deactivation endpoint yet.
 7. Statement ingest: `POST /v1/statements` stores a `Statement` and is idempotent on (contract, statement ref, period), returning 200 when the resubmitted payload checksum matches and 201 otherwise.
 8. Engine selection: the deterministic engine (`app/engine/resolution.py`) selects the active clause version and active addenda for the contract and date using the ADR-002 algorithm (Proposed).
-9. Compute and reconcile: the engine computes premiums and commissions, compares them with the statement, and emits a `ReconciliationResult` with citations (`app/engine/reconcile.py`); `POST /v1/reconcile` returns 501 until the engine port is wired. The engine itself is implemented and covered by 25 tests.
+9. Compute and reconcile: `POST /v1/reconcile` runs the engine on the stored statement and the contract's active rules, and stores an immutable result. A missing premium, loss or commission line yields `incomplete`.
 10. Exceptions and queries: on discrepancy, an `Exception` is created and a formal `QueryDraft` is drafted with deterministic template wording (`app/exceptions/service.py`); `POST /v1/exceptions` and `POST /v1/query-drafts` are live, and a duplicate query draft for the same exception returns 200.
 
-Endpoint wiring notes: the five B/C-dependent endpoints — `POST /v1/rules/extractions`, `POST /v1/rules/approvals/{extraction_id}`, `POST /v1/rule-versions/{version_id}/activate`, `POST /v1/reconcile`, and `GET /v1/reconcile/{reconciliation_id}` — currently return `501 service_not_available` (stubbed in `backend/app/api/ports.py`) even though the underlying services are implemented. The other four endpoints are live.
+Endpoint wiring notes: `app/api/ports.py` builds the services on the request's synchronous session.
 
 ## Version Resolution & Addendum Precedence
 
@@ -87,9 +87,6 @@ Production hardening, multi-tenant scale, payments, CV processing, real-time str
 
 ## Risks
 
-- **Integration / async gap.** `app/extraction/service.py` and `app/rules/service.py` are async and require an `AsyncSession`, but `app/db/session.py` yields a synchronous `sqlalchemy.orm.Session` and the API routes are synchronous; those services are not wired into the live endpoints (they return 501). Wiring them requires a consistent async/sync boundary and session strategy.
-- **Coverage gap.** No functional test imports `app.rules.models`; the rule-graph models, approval state machine, and activation preconditions are verified only by inspection/import checks, not by functional tests. Add tests that import and exercise `app/rules/models.py`.
-- **Lint nit.** `ruff check .` reports 21 errors, including 5 `I001` import-sorting diagnostics (plus `F401`, `UP017`, `UP035`, `RUF022`, `UP006`, `SIM102`, `TRY201`, `PYI034`, and `PYI036`). These are non-blocking for documentation but should be cleaned up.
 - **Foreign-key type mismatch.** Rule-graph IDs are `uuid.UUID` (PostgreSQL `UUID`) while `RawDocument.id` is `String(36)`; `app/rules/models.py` deliberately omits some FKs (e.g. `source_document_id`) because the type mismatch would block FK DDL. Resolve the ID type/representation before enabling relational foreign keys.
 - **ADRs pending approval.** ADR-002 (version resolution) and ADR-003 (approval gate) remain Proposed; implementation follows the recommended behavior without approved sign-off. Activation is stricter than ADR-003 because it checks every extraction draft for the contract, not only drafts contained in the rule version.
 - **Business-logic review.** `promote_to_rule_version` falls back to `date.today()` when `effective_from` is missing, which can silently assign an unintended effective date; activation scope (all contract drafts) also needs review against the approved policy. Require an explicit/validated `effective_from` and confirm activation semantics.
