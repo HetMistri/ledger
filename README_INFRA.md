@@ -46,10 +46,11 @@ image and starts `db` + `backend`), then runs the Vite frontend in the foregroun
 
 Ctrl+C stops the frontend and runs `docker compose down` through the EXIT trap.
 
-The backend runs inside its container. The image starts uvicorn directly and does
-not run Alembic migrations, so if the schema is not already at head, apply them
-separately. To run the backend directly on the host instead (no Docker), create
-`backend/.env` from `backend/.env.example` and run, from `backend/`:
+The backend service inside its container starts uvicorn directly. Neither
+`start.sh` nor the container runs Alembic migrations, so the schema must be at
+head before the API is used. If you need to run the backend directly on the host
+(no Docker), create `backend/.env` from `backend/.env.example` and run, from
+`backend/`:
 
 ```bash
 uv sync

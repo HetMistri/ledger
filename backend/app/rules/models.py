@@ -15,9 +15,10 @@ Notes on the approved contract vs. PostgreSQL reality:
   ``source_extraction_draft_id``). PostgreSQL does not implicitly cast text to
   uuid, so using ``String`` for FK columns would cause FK DDL to fail.
 * ``source_document_id`` is typed as ``UUID(as_uuid=True)`` but deliberately has
-  NO foreign key constraint: the ``raw_documents`` table does not exist yet
-  (owned by ingestion, Phase 2). A FK to ``raw_documents.id`` should be added
-  when that table is created.
+  NO foreign key constraint: ``raw_documents`` (Phase 1) stores its primary key
+  as ``String(36)``. The type mismatch would block FK DDL, so the FK should be
+  added only after the column and the ``raw_documents.id`` type are aligned by
+  an approved migration.
 """
 
 import uuid
@@ -34,13 +35,9 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-
-class Base(DeclarativeBase):
-    """Declarative base for all TreatyLedger SQLAlchemy models."""
-
-    pass
+from app.db.base import Base
 
 
 class ExtractionDraft(Base):
@@ -58,9 +55,11 @@ class ExtractionDraft(Base):
     extraction_payload: Mapped[dict] = mapped_column(JSON, nullable=False)
     source_document_id: Mapped[uuid.UUID] = mapped_column(
         PG_UUID(as_uuid=True), nullable=False,
-        # TODO: FK to raw_documents.id should be added when the raw_documents
-        # table is created (ingestion, Phase 2). Omitted now to avoid a
-        # dependency on a table that does not yet exist.
+        # raw_documents exists (Phase 1, Alembic revision 0001_initial_schema)
+        # but its id is String(36), while this column is UUID(as_uuid=True).
+        # The type mismatch would make an FK DDL fail, so no ForeignKey is
+        # declared here; add one only after both sides are aligned by an
+        # approved migration.
     )
     status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
     approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
