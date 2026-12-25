@@ -41,12 +41,11 @@ class IngestionService:
         metadata: dict[str, Any],
     ) -> tuple[RawDocument, bool]:
         checksum = sha256_hex(content)
-        existing = self.session.scalar(
-            select(RawDocument).where(
-                RawDocument.source_kind == source_kind,
-                RawDocument.sha256 == checksum,
-            )
+        find_existing = select(RawDocument).where(
+            RawDocument.source_kind == source_kind,
+            RawDocument.sha256 == checksum,
         )
+        existing = self.session.scalar(find_existing)
         if existing is not None:
             return existing, False
         blob = self.store.store(content)
@@ -59,7 +58,16 @@ class IngestionService:
             metadata_json=metadata,
         )
         self.session.add(raw)
-        self.session.flush()
+        try:
+            self.session.flush()
+        except IntegrityError:
+            # An identical submission was committed after the check above.
+            # Nothing else is pending yet, so the rollback loses no work.
+            self.session.rollback()
+            existing = self.session.scalar(find_existing)
+            if existing is None:
+                raise
+            return existing, False
         return raw, True
 
     def ingest_treaty_file(self, filename: str, content: bytes) -> RawDocument:
@@ -155,6 +163,11 @@ class IngestionService:
             self.session.commit()
         except IntegrityError as exc:
             self.session.rollback()
+            winner = self.session.scalar(
+                select(Statement).where(Statement.raw_document_id == raw.id)
+            )
+            if winner is not None:
+                return self.session.get_one(RawDocument, winner.raw_document_id), winner
             raise StatementConflictError(
                 "statement_ref already exists for this contract and period with different content"
             ) from exc
