@@ -14,9 +14,9 @@ Phased plan. Phases are sequential due to data dependencies: ingestion before ex
 | Phase 4 — Engine & Reconciliation | money utilities, version resolution + addenda precedence, commission calculation, reconciliation engine, demo case test | Person C | backend/app/engine/*, backend/tests/test_engine_*.py | Phase 1, Phase 3 (decoupled via local dataclasses pending Person B) | DONE (25/25 `unittest` PASS; demo case included) |
 | Phase 5 — Exceptions & Query Drafts | exception agent: on discrepancy create Exception and draft formal query to cedant | Person D | backend/app/exceptions/*, backend/alembic/versions/0002_exceptions_query_drafts.py | Phase 1, Phase 4 | pytest (demo overcharge 25,000,000 paise / 250,000 INR verified) |
 | Phase 6 — API Integration & Demo | FastAPI app skeleton, settings, routing; endpoints for treaties, statements, extractions, approvals, activation, reconciliation, exceptions, query drafts | Person D | backend/app/api/*, backend/app/main.py, backend/app/config/settings.py, backend/app/db/session.py | Phase 1, Phase 2, Phase 3, Phase 4, Phase 5 | Current merged tree: pytest (127 passed), Alembic offline upgrade passed; Ruff and mypy report unresolved diagnostics; full demo run pending B/C |
-| Phase 7 — Frontend scaffold | Scaffold React frontend: package.json, vite.config.ts, tsconfig.json, index.html, .env.example (Vite-created; verify/adjust /v1 proxy + .env.example) | Person E | frontend/package.json, frontend/vite.config.ts, frontend/tsconfig.json, frontend/index.html, frontend/.env.example | Phase 6 | npm run build |
-| Phase 8 — Frontend API client & data layer | API client, endpoints, types, query client, hooks | Person E | frontend/src/api/client.ts, frontend/src/api/endpoints.ts, frontend/src/types/api.ts, frontend/src/lib/queryClient.ts, frontend/src/hooks/* | Phase 7 | tsc --noEmit |
-| Phase 9 — Frontend screens & components | Screens & components; E4 (pages) and E5 (components) have disjoint write sets and may be parallel | Person E | frontend/src/pages/*, frontend/src/components/*, frontend/src/lib/format.ts | Phase 8 | npm run build |
+| Phase 7 — Frontend scaffold | Scaffold React frontend: package.json, vite.config.ts, tsconfig.json, tsconfig.app.json, index.html, .env.example (verified /v1 proxy, `strict: true`, router & query deps) | Person E | frontend/package.json, frontend/vite.config.ts, frontend/tsconfig.json, frontend/tsconfig.app.json, frontend/index.html, frontend/.env.example | Phase 6 | DONE (`npm run build` PASS) |
+| Phase 8 — Frontend API client & data layer | API client, endpoints, types, query client, session store, demo fixture, hooks | Person E | frontend/src/api/client.ts, frontend/src/api/endpoints.ts, frontend/src/types/api.ts, frontend/src/lib/queryClient.ts, frontend/src/lib/workspaceContext.ts, frontend/src/lib/workspaceStore.tsx, frontend/src/lib/demoFixture.ts, frontend/src/hooks/* | Phase 7 | DONE (`tsc --noEmit` PASS) |
+| Phase 9 — Frontend screens & components | Screens, components, integer paise/bps formatting, three-layer CSS theming | Person E | frontend/src/pages/*, frontend/src/components/*, frontend/src/lib/format.ts, frontend/src/styles/* | Phase 8 | DONE (`npm run lint` & `npm run build` PASS) |
 
 ## Phase Details
 
@@ -61,22 +61,24 @@ Verify: `uv run pytest -q` (127 passed), `uv run alembic upgrade head --sql` (pa
 
 ### Phase 7 — Frontend scaffold
 
-Files: frontend/package.json, frontend/vite.config.ts, frontend/tsconfig.json, frontend/index.html, frontend/.env.example.
+Status: DONE (verified locally).
+Files: frontend/package.json, frontend/vite.config.ts, frontend/tsconfig.json, frontend/tsconfig.app.json, frontend/index.html, frontend/.env.example.
 Owner: Person E.
-Verify: npm run build.
-Note: scaffold files already exist from Vite creation; verify vite.config.ts has /v1 proxy and frontend/.env.example exists.
-Note: these files now exist (Vite-created). `frontend/vite.config.ts` needs the `/v1` → `http://localhost:8000` dev proxy added; `frontend/.env.example` needs `VITE_API_BASE_URL=http://localhost:8000/v1`. Adjust as needed rather than re-scaffolding.
+Verify: `npm run build` — PASS.
+Installed `react-router` and `@tanstack/react-query`; enabled explicit `strict: true` in `tsconfig.app.json`; confirmed `/v1` → `http://localhost:8000` dev proxy and `VITE_API_BASE_URL=http://localhost:8000/v1`.
 
 ### Phase 8 — Frontend API client & data layer
 
-Files: frontend/src/api/client.ts, frontend/src/api/endpoints.ts, frontend/src/types/api.ts, frontend/src/lib/queryClient.ts, frontend/src/hooks/*.
+Status: DONE (verified locally; live backend calls await Person D).
+Files: frontend/src/api/client.ts, frontend/src/api/endpoints.ts, frontend/src/types/api.ts, frontend/src/lib/queryClient.ts, frontend/src/lib/workspaceContext.ts, frontend/src/lib/workspaceStore.tsx, frontend/src/lib/demoFixture.ts, frontend/src/hooks/*.
 Owner: Person E.
-Verify: tsc --noEmit.
+Verify: `tsc --noEmit` — PASS (0 errors).
 
 ### Phase 9 — Frontend screens & components
 
-Files: frontend/src/pages/*, frontend/src/components/*, frontend/src/lib/format.ts.
+Status: DONE (verified locally; live backend integration awaits Person D).
+Files: frontend/src/pages/*, frontend/src/components/*, frontend/src/lib/format.ts, frontend/src/styles/*, frontend/src/App.tsx, frontend/src/main.tsx, frontend/src/index.css.
 Owner: Person E.
-Verify: npm run build.
+Verify: `npm run lint` (`oxlint`, 0 warnings / 0 errors) and `npm run build` (`tsc -b && vite build`) — PASS.
 
 Note: file paths reflect actual existing files where the scaffold exists, and planned structure elsewhere.

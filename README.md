@@ -55,7 +55,7 @@ The frontend is a React 19 + Vite + TypeScript SPA in `frontend/` (Recommended â
 
 Prerequisites: Python 3.12, PostgreSQL, Node.js 20+, and npm.
 
-Commands (scaffolding in place; implementation not yet started):
+Install dependencies and start the backend and frontend:
 Backend:
 - uv sync
 - uv run alembic upgrade head
@@ -86,4 +86,4 @@ Or start both services via `./start.sh` (Unix) or `.\start.ps1` (Windows).
 
 ## Status
 
-Scaffolding is in place (Docker, start scripts, and Vite frontend). Person A ingestion, statement schema, SQLAlchemy base/models, initial Alembic migration, Person C deterministic engine, Person D API surface (ADR-006), exception/query-draft agent, and migrations are implemented. On the current merged tree, `pytest -q` passed 127 tests, the engine's `unittest` suite passed 25 tests, `compileall` passed, and `alembic upgrade head --sql` generated successfully. `ruff check .` and `mypy app` reported diagnostics that remain unresolved. Person B extraction/rule-graph integration and the full demo run remain pending; five B/C-dependent endpoints return `501 service_not_available`. The sliding-scale loss-ratio commission formula remains TBD per `docs/OPEN_QUESTIONS.md`.
+Person A ingestion, statement schema, SQLAlchemy base/models, initial Alembic migration, Person C deterministic engine, Person D API surface (ADR-006), exception/query-draft agent, migrations, and Person E frontend tasks E1â€“E5 are implemented. Frontend work was locally verified with `tsc --noEmit`, `oxlint`, and `npm run build`; integer paise/bps assertions also passed. On the current merged tree, `pytest -q` passed 127 tests, the engine's `unittest` suite passed 25 tests, `compileall` passed, and `alembic upgrade head --sql` generated successfully. `ruff check .` and `mypy app` reported diagnostics that remain unresolved. Person B extraction/rule-graph integration and the full demo run remain pending; five B/C-dependent endpoints return `501 service_not_available`. The sliding-scale loss-ratio commission formula remains TBD per `docs/OPEN_QUESTIONS.md`.
