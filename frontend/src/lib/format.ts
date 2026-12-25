@@ -70,13 +70,17 @@ export function formatPaiseExact(amountPaise: Paise): string {
   return `${formatIndianGrouping(String(Math.abs(amountPaise)))} paise`
 }
 
+const INVALID_COMMA_PATTERN = /(^,)|,$|,,|,\.|(\.-)|(-,)|(\..*,)/
+
 /**
  * Parses a decimal rupee string (e.g. "10000000", "250000.50", "1,00,000.25")
  * into exact integer paise WITHOUT floating-point arithmetic.
  * Returns null if invalid or has more than 2 decimal places.
  */
 export function parseRupeesToPaise(input: string): Paise | null {
-  const trimmed = input.trim().replaceAll(',', '')
+  const raw = input.trim()
+  if (!raw || INVALID_COMMA_PATTERN.test(raw)) return null
+  const trimmed = raw.replaceAll(',', '')
   if (!trimmed) return null
   if (!/^-?\d+(\.\d{1,2})?$/.test(trimmed)) return null
 
@@ -100,7 +104,7 @@ export function parseRupeesToPaise(input: string): Paise | null {
  * Supports up to 2 decimal places.
  */
 export function parsePercentToBps(input: string): BasisPoints | null {
-  const trimmed = input.trim().replace(/%$/, '')
+  const trimmed = input.trim().replace(/%$/, '').trim()
   if (!trimmed) return null
   if (!/^-?\d+(\.\d{1,2})?$/.test(trimmed)) return null
 

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import {
   Badge,
@@ -30,6 +30,7 @@ export function Dashboard() {
   const createStatement = useCreateStatement()
 
   // Treaty upload state (POST /v1/treaties?filename=... raw octet-stream)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [treatyFilename, setTreatyFilename] = useState('')
   const [treatyErrors, setTreatyErrors] = useState<Record<string, string>>({})
@@ -79,6 +80,9 @@ export function Dashboard() {
           })
           setSelectedFile(null)
           setTreatyFilename('')
+          if (fileInputRef.current) {
+            fileInputRef.current.value = ''
+          }
         },
         onError: (err) => {
           pushToast({
@@ -339,6 +343,7 @@ export function Dashboard() {
                 Treaty File (PDF / Text)
               </label>
               <input
+                ref={fileInputRef}
                 id="treaty-file-input"
                 type="file"
                 className="input"
