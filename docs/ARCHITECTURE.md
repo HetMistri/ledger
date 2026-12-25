@@ -16,7 +16,7 @@ TreatyLedger is a reinsurance treaty and statement verifier. It ingests treaty a
 | Human Approval Gate | Every ExtractionDraft must be approved (or rejected) before its content is promoted; a RuleVersion can be active only if all contained clause/addendum extraction drafts are approved; activation is an explicit operation | ExtractionDraft → approval records; promoted RuleVersion → activation | Implemented as a state machine in `app/rules/service.py` (API endpoints 501); ADR-003 remains Proposed |
 | Query Drafter | Draft a formal query to the cedant for each Exception | Exception → QueryDraft | Implemented inside `app/exceptions/service.py` (`create_or_get_query_draft`); endpoint live |
 
-Endpoint status: All 9 `/v1` endpoints are live and backed by the database.
+Endpoint status: 4 of the 9 `/v1` endpoints are live (treaties, statements, exceptions, query-drafts); the remaining 5 (extractions, approvals, activation, reconcile, get-reconciliation) return `501 service_not_available`. Sync service adapters exist (`build_ports(session)`) but are not wired into `get_ports()`, which returns `default_ports()` stubs. Async/sync boundary risk: FastAPI deps are sync while services use a sync `Session`; ensure request-scoped sessions stay synchronous end-to-end.
 
 ## Data Flow
 
@@ -103,4 +103,5 @@ Production hardening, multi-tenant scale, payments, CV processing, real-time str
   - E5-002 (NIT): `frontend/src/App.css` is unused (remove or wire).
 - **Backend engine test gaps (minor, non-blocking):** addenda effective-window exclusion tests; invalid window on non-matching records; zero-premium with loss>0; rate>10000 rejection test; missing clause path; non-integer paise inputs; `stated_premium_paise`/`stated_loss_paise` overrides.
 - **Frontend has no automated tests** (build/lint pass only).
+- **Known Limitations — ports adapters.** `app/api/ports.py` ships `build_ports(session)` to wire the real services onto a request-scoped sync `Session`, but `get_ports()` in `app/api/deps.py` still returns `default_ports()` stubs, so extraction/approval/activation/reconciliation endpoints return `501 service_not_available`. Sync adapters are quarantined until wired; the async/sync boundary must be verified when wiring (services are synchronous on a sync `Session`).
 See docs/OPEN_QUESTIONS.md for open questions.

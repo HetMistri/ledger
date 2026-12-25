@@ -36,3 +36,8 @@ Person D must expose the 9 documented `/v1/*` endpoints while Person B (extracti
 | RFC 9457 `problem+json` error body | Deferred — fixed `error` envelope approved for MVP |
 | List endpoints added in D1 | Deferred — avoids unapproved scope expansion |
 | LLM-generated query wording | Rejected for MVP — LLM output is a suggestion, never authoritative |
+
+
+## Implementation note (2026-12-25 audit)
+
+Sync service adapters exist in `backend/app/api/ports.py` (`build_ports(session)`) but `get_ports()` returns `default_ports()` stubs, so extraction/approval/activation/reconciliation endpoints return `501 service_not_available`. Wire adapters to enable those 5 endpoints.

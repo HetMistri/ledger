@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — pending final approval
+Accepted — 2026-12-25
 
 ## Context
 

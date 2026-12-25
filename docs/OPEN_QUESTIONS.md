@@ -68,3 +68,7 @@ Needs confirmation — activation now checks the drafts contained in the rule ve
 ### Audit findings (Person C / Person E)
 
 Resolved — E2-001 to E5-002 fixed and the listed engine test gaps covered.
+
+
+### Ports adapters / 501 stubs
+Open — sync adapters (`build_ports`) exist but are not wired; 5 endpoints return `501 service_not_available`. Wiring and async/sync boundary verification pending.

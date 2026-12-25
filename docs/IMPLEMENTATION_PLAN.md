@@ -67,12 +67,12 @@ Verify: `cd backend && .venv/bin/python -m pytest -q` — 127 passed, including 
 
 ### Phase 6 — API Integration & Demo
 
-Status: DONE.
+Status: PARTIAL.
 
 Files: `backend/app/api/*`, `backend/app/main.py`, `backend/app/config/settings.py`, `backend/app/db/session.py`.
 Owner: Person D.
 Verify: `cd backend && .venv/bin/python -m pytest -q` — 127 passed; `.venv/bin/alembic upgrade head --sql` — PASS (offline); `.venv/bin/ruff check .` — 21 errors, including 5 `I001`; `.venv/bin/mypy app` — 4 errors in 3 files.
-Note: All 9 `/v1` endpoints are live and backed by the database. Contract: ADR-006 Accepted.
+Note: 4 of 9 `/v1` endpoints are live; 5 (extractions, approvals, activation, reconcile, get-reconciliation) return `501 service_not_available`. Sync adapters exist (`build_ports(session)`) but are quarantined — `get_ports()` returns `default_ports()` stubs. Contract: ADR-006 Accepted.
 
 ### Phase 7 — Frontend scaffold
 

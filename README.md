@@ -92,7 +92,7 @@ Current implemented state (2026-12-25):
 - **Person A — ingestion DONE:** treaty/EDGAR/statement ingestion, storage with checksums and metadata, statement schemas, and synthetic fixtures; 81 tests passed (1 POSIX-only skip).
 - **Person B — extraction and rule graph IMPLEMENTED:** extraction package (prompt templates, provider-agnostic LLM client, Pydantic schemas) and rule graph models/lifecycle (`ExtractionDraft`, `RuleVersion`, `ClauseNode`, `AddendumNode`); migrations `0002_rule_graph` and `0003_merge_rule_graph_and_exceptions`; committed on branch `person-b-extraction-rule-graph` and merged via PR #3.
 - **Person C — deterministic engine DONE:** integer-paise money utilities, version resolution with addendum precedence, commission calculation, reconciliation with citations, and the 32.5% vs 30% demo case; 25/25 `unittest` tests pass.
-- **Person D — DONE:** All 9 `/v1` endpoints are live and backed by the database. The demo flow has been run end to end against PostgreSQL.
+- **Person D — PARTIAL:** 4 of 9 `/v1` endpoints are live (treaties, statements, exceptions, query-drafts); 5 return `501 service_not_available` (extractions, approvals, activation, reconcile, get-reconciliation). Sync adapters exist in `app/api/ports.py` (`build_ports(session)`) but are not wired (`get_ports()` returns `default_ports()` stubs).
 - **Person E — frontend DONE:** React 19 + Vite + TypeScript SPA with API client, data layer, screens, and components; `tsc --noEmit`, `oxlint`, and `npm run build` pass.
 
 All 7 audit findings (E2-001 to E5-002) are fixed.

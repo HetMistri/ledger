@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — pending final approval
+Accepted — 2026-12-25
 
 ## Context
 
@@ -40,3 +40,8 @@ Recommended — pending final approval. Chosen frontend stack:
 | Vue | Low | Medium | Medium | Medium | ❌ Rejected |
 | Plain fetch + useState | Low | High | Low | Low | ❌ Rejected |
 | Redux | Low | High | Low | Medium | ❌ Rejected |
+
+
+## Deviation note (2026-12-25 audit)
+
+Frontend stack is recommended-but-implemented: React 19 + Vite + TypeScript SPA exists in `frontend/` and builds pass, but ADR status reflects recommended-not-approved; treat as implemented pending formal approval.

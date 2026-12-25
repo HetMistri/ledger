@@ -209,3 +209,12 @@ Phase 1 (Foundation & Schema) ──► Phase 2 (Ingestion) ──► Phase 4 (E
 ```
 
 Phase 4 depends on Phase 3. Phase 5 depends on Phases 3 and 4. Phase 6 depends on Phases 1, 2, 3, 4, 5. Phases 7–9 are sequential on the frontend side and depend on Phase 6 (backend API). E4 (screens) and E5 (components) within Phase 9 have disjoint write sets and may execute in parallel.
+
+
+## Deferred (2026-12-25 audit)
+
+- Wire `build_ports(session)` into `get_ports()` so extraction/approval/activation/reconciliation endpoints stop returning `501 service_not_available` (5 endpoints).
+- Fix sync/async boundary when wiring adapters (services use sync `Session`).
+- frontend/dist housekeeping: remove or wire unused `frontend/src/App.css` (E5-002).
+- Backend engine test gaps (minor): addenda effective-window exclusion, invalid window, zero-premium with loss>0, rate>10000 rejection, missing clause path, non-integer paise inputs, stated overrides.
+- Frontend has no automated tests beyond formatting helpers.

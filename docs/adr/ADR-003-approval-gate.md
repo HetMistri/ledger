@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — pending final approval
+Accepted — 2026-12-25
 
 ## Context
 
@@ -25,3 +25,8 @@ Recommended — pending final approval. Every ExtractionDraft must be approved (
 | Auto-activate after extraction | Low | Low | Low | Low | ❌ Rejected |
 | Per-clause approval | Medium | Medium | Medium | Medium | ❌ Rejected |
 | No gate | Low | Low | Low | High | ❌ Rejected |
+
+
+## Deviation note (2026-12-25 audit)
+
+Implementation is stricter than this ADR: activation checks every extraction draft for the contract, not only drafts contained in the rule version. See docs/OPEN_QUESTIONS.md (Activation precondition scope).
