@@ -1,0 +1,28 @@
+{
+  "statement_ref": "ZERO-2026-Q1",
+  "contract_code": "TL-SYNTH-001",
+  "period_start": "2026-01-01",
+  "period_end": "2026-03-31",
+  "currency": "INR",
+  "cedant_ref": "CEDANT-SYNTH-001",
+  "lines": [
+    {
+      "line_type": "premium",
+      "amount_paise": 0,
+      "rate_bps": 0,
+      "description": ""
+    },
+    {
+      "line_type": "loss",
+      "amount_paise": 0,
+      "rate_bps": null,
+      "description": null
+    },
+    {
+      "line_type": "commission",
+      "amount_paise": 0,
+      "rate_bps": 0,
+      "description": null
+    }
+  ]
+}
