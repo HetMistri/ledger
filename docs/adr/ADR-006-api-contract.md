@@ -6,7 +6,7 @@ Accepted — 2026-12-25 (explicit project-owner approval of Decisions 1–8 and 
 
 ## Context
 
-Person D must expose the 9 documented `/v1/*` endpoints while Person B (extraction & rule graph) and Person C (deterministic engine) are not yet implemented, ADR-002 and ADR-003 remain Proposed, and auth/field-name/error-code/list-endpoint/query-wording questions were open. The API must not invent business rules, must keep confidential document content out of logs and errors, and must support integer-paise money end to end (ADR-004).
+Person D must expose the 9 documented `/v1/*` endpoints while Person B (extraction & rule graph) and Person C (deterministic engine) are not yet implemented, ADR-002 and ADR-003 are Accepted (2026-12-25), and auth/field-name/error-code/list-endpoint/query-wording questions were open. The API must not invent business rules, must keep confidential document content out of logs and errors, and must support integer-paise money end to end (ADR-004).
 
 ## Decision
 

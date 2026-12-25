@@ -177,7 +177,7 @@ Verified 2026-12-25: backend 173 passed, 1 skipped (PostgreSQL); 171 passed, 3 s
 ### Open tasks and decisions
 
 - [ ] Sliding-scale commission formula: needs an approved specification (`docs/OPEN_QUESTIONS.md`). Such clauses reconcile as `unable_to_determine`.
-- [ ] ADR-002 and ADR-003 are implemented but still marked Proposed.
+- [x] ADR-002 and ADR-003 accepted (2026-12-25); implementation follows the approved behavior.
 - [ ] Confirm the per-contract lock used for version numbering (concurrency control is still an open question).
 - [ ] Confirm that an analyst, not only an admin, may approve drafts.
 - [ ] Confirm the `needs_review` rule: refused for passed results; an amount the engine could not compute is accepted as entered.
