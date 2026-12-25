@@ -50,3 +50,20 @@ Resolved (MVP) — fixture location approved 2026-12-25: `backend/tests/fixtures
 
 ### Cedant reference semantics (is it PII?)
 Resolved (MVP) — approved 2026-12-25: `cedant_ref` must be a non-PII code; no personal information collected or stored.
+
+---
+
+### Current phase status and follow-ups
+Implemented (verified 2026-12-25) — Phase 1 complete; Phases 2–5 complete; Phase 6 partial (the API exposes 9 endpoints; five B/C-dependent endpoints return `501 service_not_available`); Phases 7–9 complete. Phase 1 completed with the deferred/coverage follow-ups below.
+
+### Deferred full async migration for `app/extraction/service.py` and `app/rules/service.py`
+Open — deferred. Current status: both services are typed against `AsyncSession` (`sqlalchemy.ext.asyncio`), while the sync `get_session()` in `app/db/session.py` is not wired to them. Unresolved: whether these services and their call sites will be migrated to async end-to-end or switched to sync sessions. Requires approval/planning because it changes session and transaction boundaries plus test setup. Status: not wired, deferred.
+
+### Functional test coverage gap for `app.rules.models`
+Open. Current status: no functional test imports `app.rules.models`, so model-level behavior is not covered by `pytest`. Recommended: add a smoke test or API coverage that imports/creates the rule graph with synthetic fixtures. Not required to unblock the D1 API, but should be closed before rule-graph work is treated as verified.
+
+### Pre-existing lint issue: `I001` import order in `app/rules/models.py`
+Open — optional cleanup. Current status: `ruff check app/rules/models.py` reports one fixable `I001` import-order diagnostic (import ordering in the `sqlalchemy` block and `uuid` placement). It is pre-existing and non-blocking; clean up separately only if approved, not bundled with unrelated changes.
+
+### Missing foreign key on `extraction_drafts.source_document_id` to `raw_documents.id`
+Open. Current status: no FK constraint is declared. `extraction_drafts.source_document_id` is `UUID(as_uuid=True)` while `raw_documents.id` is `String(36)`, so adding the FK requires an approved migration that aligns the two types first (for example, converting the referenced column to UUID or the referencing column to String(36)). Related: `statements.raw_document_id` already uses `String(36)` -> `raw_documents.id` correctly.

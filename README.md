@@ -83,7 +83,16 @@ Or start both services via `./start.sh` (Unix) or `.\start.ps1` (Windows).
 | ADR-003 Approval Gate | [docs/adr/ADR-003-approval-gate.md](docs/adr/ADR-003-approval-gate.md) |
 | ADR-004 Money | [docs/adr/ADR-004-money-paise.md](docs/adr/ADR-004-money-paise.md) |
 | ADR-005 Frontend Stack | [docs/adr/ADR-005-frontend-stack.md](docs/adr/ADR-005-frontend-stack.md) |
+| ADR-006 API Contract | [docs/adr/ADR-006-api-contract.md](docs/adr/ADR-006-api-contract.md) |
 
 ## Status
 
-Person A ingestion, statement schema, SQLAlchemy base/models, initial Alembic migration, Person C deterministic engine, Person D API surface (ADR-006), exception/query-draft agent, migrations, and Person E frontend tasks E1–E5 are implemented. Frontend work was locally verified with `tsc --noEmit`, `oxlint`, and `npm run build`; integer paise/bps assertions also passed. On the current merged tree, `pytest -q` passed 127 tests, the engine's `unittest` suite passed 25 tests, `compileall` passed, and `alembic upgrade head --sql` generated successfully. `ruff check .` and `mypy app` reported diagnostics that remain unresolved. Person B extraction/rule-graph integration and the full demo run remain pending; five B/C-dependent endpoints return `501 service_not_available`. The sliding-scale loss-ratio commission formula remains TBD per `docs/OPEN_QUESTIONS.md`.
+Current implemented state (2026-12-25):
+
+- **Person A — ingestion complete:** treaty/EDGAR/statement ingestion, storage with checksums and metadata, statement schemas, and synthetic fixtures; 81 tests passed (1 POSIX-only skip).
+- **Person B — extraction and rule graph complete:** extraction package (prompt templates, provider-agnostic LLM client, Pydantic schemas) and rule graph models/lifecycle (`ExtractionDraft`, `RuleVersion`, `ClauseNode`, `AddendumNode`); migrations `0002_rule_graph` and `0003_merge_rule_graph_and_exceptions`; committed on branch `person-b-extraction-rule-graph` and merged via PR #3.
+- **Person C — deterministic engine complete:** integer-paise money utilities, version resolution with addendum precedence, commission calculation, reconciliation with citations, and the 32.5% vs 30% demo case; 25/25 `unittest` tests pass.
+- **Person D — foundation/schema, API surface, and exceptions/query drafts implemented:** Phase 1 schema/migrations complete; FastAPI exposes 9 `/v1` endpoints; exception/query-draft service and migration implemented. Five B/C-dependent endpoints (extraction create/decide, rule-version activation, reconcile, get reconciliation) return `501 service_not_available` until B/C services are wired; the full demo run is pending B/C wiring.
+- **Person E — frontend complete:** React 19 + Vite + TypeScript SPA with API client, data layer, screens, and components; `tsc --noEmit`, `oxlint`, and `npm run build` pass.
+
+Verification on the current merged tree: `pytest -q` passes 127 tests; `python -m unittest discover -s tests` passes 25/25; offline `alembic upgrade head --sql` succeeds; `npm run build` and `tsc --noEmit` pass; `compileall` passes. Outstanding: the five B/C-dependent endpoints return `501`, the full demo run awaits B/C wiring, a pre-existing `I001` lint remains in `backend/app/rules/models.py` (ruff reports 21 errors and mypy 4 diagnostics overall), there is a coverage gap for `app.rules.models` (no functional test imports it directly), and full async migration for `app/extraction/service.py` and `app/rules/service.py` is deferred. The sliding-scale loss-ratio commission formula remains TBD per `docs/OPEN_QUESTIONS.md`.
