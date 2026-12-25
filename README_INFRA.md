@@ -17,7 +17,7 @@ AGENTS.md binding invariants).
 
 ## Env vars
 
-Backend (`backend/.env`, create from scratch before first run):
+Backend (`backend/.env`, create from `backend/.env.example` before first run):
 
 - `DATABASE_URL` — e.g. `postgresql+psycopg2://postgres:postgres@localhost:5432/treatyledger`
 - `API_V1_STR` — `/v1`
@@ -26,6 +26,9 @@ Backend (`backend/.env`, create from scratch before first run):
 Frontend (`frontend/.env`, create from `frontend/.env.example` which already exists):
 
 - `VITE_API_BASE_URL=http://localhost:8000/v1`
+
+## Alembic Configuration
+alembic.ini exists at the repository root with script_location = backend/alembic. The sqlalchemy.url is a placeholder overridden at runtime by DATABASE_URL (see backend/alembic/env.py).
 
 ## How to run (dev mode)
 
