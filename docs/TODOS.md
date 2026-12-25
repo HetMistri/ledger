@@ -31,8 +31,8 @@ Each person owns a slice. Dependencies: C needs B; D needs A, B, C; E (frontend)
 
 ## Person E — Frontend
 
-- E1: Frontend scaffold (files: frontend/package.json, frontend/vite.config.ts, frontend/tsconfig.json, frontend/index.html, frontend/.env.example; deps: Phase 6; done when `npm run build` succeeds).
-- E2: API client & types (files: frontend/src/api/client.ts, frontend/src/api/endpoints.ts, frontend/src/types/api.ts; deps: E1; done when `tsc --noEmit` clean).
-- E3: Data layer (files: frontend/src/lib/queryClient.ts, frontend/src/hooks/*; deps: E2).
-- E4: Screens (files: frontend/src/pages/*: Dashboard, Rule Management, Reconciliation Results, Exceptions & Query Drafts, DemoPanel; deps: E3).
-- E5: Components + format (files: frontend/src/components/*, frontend/src/lib/format.ts; deps: E3).
+- [x] E1: Frontend scaffold (completed on branch `feat/person-e-frontend`, commit `8bfaf54`: frontend/package.json, frontend/vite.config.ts, frontend/tsconfig.json, frontend/tsconfig.app.json, frontend/index.html, frontend/.env.example; installed `react-router` and `@tanstack/react-query`; verified `/v1` proxy, `"strict": true`, and `npm run build`).
+- [x] E2: API client & types (completed on branch `feat/person-e-frontend`, commit `8bfaf54`: frontend/src/api/client.ts, frontend/src/api/endpoints.ts, frontend/src/types/api.ts; verified `tsc --noEmit` clean; covers the 9 documented endpoints with duplicate `/v1` guard).
+- [x] E3: Data layer (completed on branch `feat/person-e-frontend`, commit `8bfaf54`: frontend/src/lib/queryClient.ts, frontend/src/lib/workspaceContext.ts, frontend/src/lib/workspaceStore.tsx, frontend/src/lib/demoFixture.ts, frontend/src/hooks/useTreatyLedger.ts, frontend/src/hooks/useTheme.ts, frontend/src/hooks/index.ts; stale-while-revalidate enabled).
+- [x] E4: Screens (completed on branch `feat/person-e-frontend`, commit `8bfaf54`: frontend/src/pages/Dashboard.tsx, frontend/src/pages/RuleManagement.tsx, frontend/src/pages/ReconciliationResults.tsx, frontend/src/pages/ExceptionsQueryDrafts.tsx, frontend/src/pages/DemoPanel.tsx, frontend/src/pages/index.ts, frontend/src/App.tsx, frontend/src/main.tsx; verified `npm run build` and `oxlint`).
+- [x] E5: Components + format + theming (completed on branch `feat/person-e-frontend`, commit `8bfaf54`: frontend/src/components/*, frontend/src/lib/format.ts, frontend/src/styles/tokens.css, frontend/src/styles/themes.css, frontend/src/styles/components.css, frontend/src/index.css; pure integer/BigInt paise and bps arithmetic verified via assertions).
