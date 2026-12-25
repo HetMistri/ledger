@@ -8,7 +8,7 @@ Phased plan. Phases are sequential due to data dependencies: ingestion before ex
 
 | Phase | Scope | Owner person(s) | Files | Dependencies | Verification |
 | --- | --- | --- | --- | --- | --- |
-| Phase 1 — Foundation & Schema | Project scaffolding: pyproject.toml, app/config/settings.py, initial Alembic schema | Person D | pyproject.toml, app/config/settings.py, alembic/versions/0001_initial_schema.py | — | uv run alembic upgrade head |
+| Phase 1 — Foundation & Schema | Project scaffolding: pyproject.toml, app/config/settings.py, initial Alembic schema | Person D | pyproject.toml, app/config/settings.py, alembic.ini, alembic/versions/0001_initial_schema.py | — | uv run alembic upgrade head |
 | Phase 2 — Ingestion | accept treaty files / EDGAR references / statement JSON; store raw payload with checksum and metadata | Person A | app/ingestion/* | Phase 1 | pytest |
 | Phase 3 — Extraction & Rule Graph | extraction package (prompt templates, provider-agnostic LLM client, Pydantic output schemas) and rule graph models (ExtractionDraft lifecycle, RuleVersion, ClauseNode, AddendumNode) | Person B | app/extraction/*, app/rules/* | Phase 1 | pytest |
 | Phase 4 — Engine & Reconciliation | money utilities, version resolution + addenda precedence, commission calculation, reconciliation engine, demo case test | Person C | app/engine/* | Phase 1, Phase 3 | pytest (incl. demo case) |
@@ -22,7 +22,7 @@ Phased plan. Phases are sequential due to data dependencies: ingestion before ex
 
 ### Phase 1 — Foundation & Schema
 
-Files: pyproject.toml, app/config/settings.py, alembic/versions/0001_initial_schema.py.
+Files: pyproject.toml, app/config/settings.py, alembic.ini, alembic/versions/0001_initial_schema.py.
 Owner: Person D.
 Verify: uv run alembic upgrade head.
 

@@ -10,7 +10,7 @@ Open — pending final approval (see ADR-004 for the money convention).
 Open — pending final approval.
 
 ### LLM provider and prompt design (MVP: provider-agnostic client)
-Open — pending final approval (see ADR-001).
+Resolved — provider-agnostic interface. The LLM client accepts any provider via configuration (provider, API key, base URL, model) at runtime; not locked to a single vendor. Prompt templates defined per extraction type (clause, addendum, statement).
 
 ### Auth model (roles analyst/admin for the endpoint permission assumptions)
 Open — pending final approval.
