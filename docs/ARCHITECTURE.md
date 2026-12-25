@@ -2,7 +2,7 @@
 
 ## Purpose & Scope
 
-TreatyLedger is a reinsurance treaty and statement verifier. It ingests treaty addenda and quarterly cedant statements, extracts versioned treaty clauses and addenda through LLM-assisted extraction drafts, computes exact premiums and commissions with a deterministic engine, and reconciles statements against treaty terms. The repository now contains implemented foundational scaffolding, ingestion, extraction and rule-graph models and services, a deterministic engine and reconciliation, exception and query-draft generation, a FastAPI surface with nine documented endpoints, and a React/Vite/TypeScript frontend. Remaining work is wiring the five B/C-dependent endpoints (currently `501 service_not_available`) and running the full end-to-end demo; deferred cleanups and risks are listed under Risks.
+TreatyLedger is a reinsurance treaty and statement verifier. It ingests treaty addenda and quarterly cedant statements, extracts versioned treaty clauses and addenda through LLM-assisted extraction drafts, computes exact premiums and commissions with a deterministic engine, and reconciles statements against treaty terms. The repository now contains implemented foundational scaffolding, ingestion, extraction and rule-graph models and services, a deterministic engine and reconciliation, exception and query-draft generation, a FastAPI surface with nine documented endpoints, and a React/Vite/TypeScript frontend. Phase completion: Phase 1 COMPLETE (100%), Phase 2 DONE (100%), Phase 3 IMPLEMENTED (100%), Phase 4 DONE (100%), Phase 5 DONE (100%), Phase 6 PARTIAL (~67%; 4 of the 9 API endpoints live and 5 return `501 service_not_available`), Phases 7–9 DONE (100%). Phases 1–5 and 7–9 are complete; the project is implemented through the partial Phase 6 state. Remaining work is Phase 6 endpoint wiring (the five B/C-dependent endpoints currently return `501 service_not_available`) plus running the full end-to-end demo; deferred cleanups and risks are listed under Risks.
 
 ## System Architecture
 
@@ -11,10 +11,12 @@ TreatyLedger is a reinsurance treaty and statement verifier. It ingests treaty a
 | Ingestion | Accept treaty files, EDGAR references, and statement JSON; store each raw payload with a checksum and metadata | Treaty files, EDGAR references, statement JSON → RawDocument | Implemented (`app/ingestion/*`; API `POST /v1/treaties`, `POST /v1/statements`) |
 | LLM Extraction | Extract treaty clauses, addenda, and statement extraction drafts using a provider-agnostic structured-output LLM client (Recommended — pending final approval) | RawDocument → ExtractionDraft (clause, addendum, statement extraction drafts) | Implemented at model/service level (`app/extraction/*`, `app/rules/models.py`); `POST /v1/rules/extractions` returns 501 until port wiring |
 | Rule Graph Store | Persist RawDocument, Statement, ExtractionDraft, RuleVersion, ClauseNode, AddendumNode, ReconciliationResult, Exception, and QueryDraft | Ingestion/LLM Extraction outputs → persisted graph entities | Implemented (`app/rules/models.py`, migrations `0002_rule_graph` and `0002_exceptions_query_drafts` merged by `0003_merge_heads`); approve/activate endpoints return 501 |
-| Deterministic Engine | Select the active clause version and active addenda for a contract and date, compute premiums and commissions, and reconcile computed values against the statement | Statement, active rule graph → ReconciliationResult with citations | Implemented (`app/engine/*`; 25 unittest tests incl. demo case); `POST /v1/reconcile` returns 501 until port wiring |
+| Deterministic Engine | Select the active clause version and active addenda for a contract and date, compute premiums and commissions, and reconcile computed values against the statement | Statement, active rule graph → ReconciliationResult with citations | Implemented (`app/engine/*`; 25 unittest tests incl. demo case); `POST /v1/reconcile` and `GET /v1/reconcile/{reconciliation_id}` return 501 until port wiring |
 | Exception Agent | On discrepancy, create an Exception and draft a formal query to the cedant | ReconciliationResult → Exception, QueryDraft | Implemented (`app/exceptions/service.py`); endpoints live |
 | Human Approval Gate | Every ExtractionDraft must be approved (or rejected) before its content is promoted; a RuleVersion can be active only if all contained clause/addendum extraction drafts are approved; activation is an explicit operation | ExtractionDraft → approval records; promoted RuleVersion → activation | Implemented as a state machine in `app/rules/service.py` (API endpoints 501); ADR-003 remains Proposed |
 | Query Drafter | Draft a formal query to the cedant for each Exception | Exception → QueryDraft | Implemented inside `app/exceptions/service.py` (`create_or_get_query_draft`); endpoint live |
+
+Endpoint status for the 9 documented endpoints: 4 live (`POST /v1/treaties`, `POST /v1/statements`, `POST /v1/exceptions`, `POST /v1/query-drafts`); 5 stubbed and returning `501 service_not_available` (`POST /v1/rules/extractions`, `POST /v1/rules/approvals/{extraction_id}`, `POST /v1/rule-versions/{version_id}/activate`, `POST /v1/reconcile`, `GET /v1/reconcile/{reconciliation_id}`).
 
 ## Data Flow
 
@@ -28,6 +30,8 @@ TreatyLedger is a reinsurance treaty and statement verifier. It ingests treaty a
 8. Engine selection: the deterministic engine (`app/engine/resolution.py`) selects the active clause version and active addenda for the contract and date using the ADR-002 algorithm (Proposed).
 9. Compute and reconcile: the engine computes premiums and commissions, compares them with the statement, and emits a `ReconciliationResult` with citations (`app/engine/reconcile.py`); `POST /v1/reconcile` returns 501 until the engine port is wired. The engine itself is implemented and covered by 25 tests.
 10. Exceptions and queries: on discrepancy, an `Exception` is created and a formal `QueryDraft` is drafted with deterministic template wording (`app/exceptions/service.py`); `POST /v1/exceptions` and `POST /v1/query-drafts` are live, and a duplicate query draft for the same exception returns 200.
+
+Endpoint wiring notes: the five B/C-dependent endpoints — `POST /v1/rules/extractions`, `POST /v1/rules/approvals/{extraction_id}`, `POST /v1/rule-versions/{version_id}/activate`, `POST /v1/reconcile`, and `GET /v1/reconcile/{reconciliation_id}` — currently return `501 service_not_available` (stubbed in `backend/app/api/ports.py`) even though the underlying services are implemented. The other four endpoints are live.
 
 ## Version Resolution & Addendum Precedence
 
@@ -92,4 +96,14 @@ Production hardening, multi-tenant scale, payments, CV processing, real-time str
 - LLM extraction may silently apply superseded clauses or hallucinate sliding-scale commission math; mitigated by the deterministic engine and citation of the exact clause/addendum.
 - Version resolution ambiguities (addenda tie-breaks) may select the wrong active clause version; see docs/OPEN_QUESTIONS.md.
 - Money representation bugs; mitigated by the integer paise rule and tests (ADR-004).
+- **Audit findings (Person C/E, APPROVED with 0 BLOCKER / 0 MAJOR; 5 MINOR, 2 NIT):**
+  - E2-001 (MINOR): `parseRupeesToPaise` accepts malformed comma placement (should reject) — `frontend/src/lib/format.ts`.
+  - E2-002 (MINOR): frontend API request types omit the backend `max_length=36` constraints on some ID fields — `frontend/src/types/api.ts` vs `backend/app/api/schemas.py`.
+  - E3-001 (MINOR): demo fixture query-draft wording and discrepancy summary do not match backend deterministic generation — `frontend/src/lib/demoFixture.ts` vs `backend/app/exceptions/service.py` / `backend/app/engine/reconcile.py`.
+  - E4-001 (MINOR): discrepancy banner status derived only from commission difference, not actual discrepancy kind — `frontend/src/pages/ReconciliationResults.tsx`.
+  - E4-002 (MINOR): activation-by-ID form fabricates a placeholder `RuleVersionRead` — `frontend/src/pages/RuleManagement.tsx`.
+  - E5-001 (NIT): `formatPaise` docstring example does not match actual output — `frontend/src/lib/format.ts`.
+  - E5-002 (NIT): `frontend/src/App.css` is unused (remove or wire).
+- **Backend engine test gaps (minor, non-blocking):** addenda effective-window exclusion tests; invalid window on non-matching records; zero-premium with loss>0; rate>10000 rejection test; missing clause path; non-integer paise inputs; `stated_premium_paise`/`stated_loss_paise` overrides.
+- **Frontend has no automated tests** (build/lint pass only).
 See docs/OPEN_QUESTIONS.md for open questions.

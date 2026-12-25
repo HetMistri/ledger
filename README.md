@@ -89,10 +89,24 @@ Or start both services via `./start.sh` (Unix) or `.\start.ps1` (Windows).
 
 Current implemented state (2026-12-25):
 
-- **Person A — ingestion complete:** treaty/EDGAR/statement ingestion, storage with checksums and metadata, statement schemas, and synthetic fixtures; 81 tests passed (1 POSIX-only skip).
-- **Person B — extraction and rule graph complete:** extraction package (prompt templates, provider-agnostic LLM client, Pydantic schemas) and rule graph models/lifecycle (`ExtractionDraft`, `RuleVersion`, `ClauseNode`, `AddendumNode`); migrations `0002_rule_graph` and `0003_merge_rule_graph_and_exceptions`; committed on branch `person-b-extraction-rule-graph` and merged via PR #3.
-- **Person C — deterministic engine complete:** integer-paise money utilities, version resolution with addendum precedence, commission calculation, reconciliation with citations, and the 32.5% vs 30% demo case; 25/25 `unittest` tests pass.
-- **Person D — foundation/schema, API surface, and exceptions/query drafts implemented:** Phase 1 schema/migrations complete; FastAPI exposes 9 `/v1` endpoints; exception/query-draft service and migration implemented. All 9 endpoints are now functional (5 B/C-dependent endpoints wired to merged B/C services instead of returning `501`); the full end-to-end demo run is complete (ingest → extract → approve → activate → reconcile → exception/query draft).
-- **Person E — frontend complete:** React 19 + Vite + TypeScript SPA with API client, data layer, screens, and components; `tsc --noEmit`, `oxlint`, and `npm run build` pass.
+- **Person A — ingestion DONE:** treaty/EDGAR/statement ingestion, storage with checksums and metadata, statement schemas, and synthetic fixtures; 81 tests passed (1 POSIX-only skip).
+- **Person B — extraction and rule graph IMPLEMENTED:** extraction package (prompt templates, provider-agnostic LLM client, Pydantic schemas) and rule graph models/lifecycle (`ExtractionDraft`, `RuleVersion`, `ClauseNode`, `AddendumNode`); migrations `0002_rule_graph` and `0003_merge_rule_graph_and_exceptions`; committed on branch `person-b-extraction-rule-graph` and merged via PR #3.
+- **Person C — deterministic engine DONE:** integer-paise money utilities, version resolution with addendum precedence, commission calculation, reconciliation with citations, and the 32.5% vs 30% demo case; 25/25 `unittest` tests pass.
+- **Person D — PARTIAL:** Phase 1 and Phase 5 are complete; FastAPI exposes 9 `/v1` endpoint contracts, of which 4 are live (5 return `501 service_not_available`); the full end-to-end demo run is pending.
+- **Person E — frontend DONE:** React 19 + Vite + TypeScript SPA with API client, data layer, screens, and components; `tsc --noEmit`, `oxlint`, and `npm run build` pass.
 
-Verification on the current merged tree: `pytest -q` passes 127 tests; `python -m unittest discover -s tests` passes 25/25; offline `alembic upgrade head --sql` succeeds; `npm run build` and `tsc --noEmit` pass; `compileall` passes. Outstanding: the five B/C-dependent endpoints return `501`, the full demo run awaits B/C wiring, a pre-existing `I001` lint remains in `backend/app/rules/models.py` (ruff reports 21 errors and mypy 4 diagnostics overall), there is a coverage gap for `app.rules.models` (no functional test imports it directly), and full async migration for `app/extraction/service.py` and `app/rules/service.py` is deferred. The sliding-scale loss-ratio commission formula remains TBD per `docs/OPEN_QUESTIONS.md`.
+Audit summary (Person C/E tasks): APPROVED — 0 BLOCKER, 0 MAJOR; 5 MINOR, 2 NIT:
+- E2-001: `parseRupeesToPaise` accepts malformed comma placement (should reject).
+- E2-002: frontend API request types omit backend `maxLength=36` constraints on some ID fields.
+- E3-001: demo fixture query-draft wording and discrepancy summary do not match backend deterministic generation.
+- E4-001: discrepancy banner status derived only from commission difference, not actual discrepancy kind.
+- E4-002: activation-by-ID form fabricates a placeholder `RuleVersionRead`.
+- E5-001: `formatPaise` docstring example does not match actual output.
+- E5-002: `frontend/src/App.css` is unused.
+
+Outstanding:
+- Phase 6 is partial: 4 of 9 API endpoints are live; 5 return `501 service_not_available`; the full end-to-end demo run is pending.
+- Minor audit findings (5 MINOR, 2 NIT; see audit summary above), backend engine test gaps (addenda effective-window exclusion tests; invalid window on non-matching records; zero-premium with loss>0; rate>10000 rejection test; missing clause path; non-integer paise inputs; `stated_premium_paise`/`stated_loss_paise` overrides), and no frontend automated tests (build/lint pass only).
+- Additional outstanding items: a pre-existing `I001` lint remains in `backend/app/rules/models.py` (ruff reports 21 errors and mypy 4 diagnostics overall); a coverage gap for `app.rules.models` (no functional test imports it directly); and full async migration for `app/extraction/service.py` and `app/rules/service.py` is deferred. The sliding-scale loss-ratio commission formula remains TBD per `docs/OPEN_QUESTIONS.md`.
+
+Verification on the current merged tree: `pytest -q` passes 127 tests; `python -m unittest discover -s tests` passes 25/25; offline `alembic upgrade head --sql` succeeds; `npm run build` and `tsc --noEmit` pass; `compileall` passes.

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Phases 1–6 are implemented on merged `main`; Phase 6 is partial (4 live endpoints, 5 stubbed `501 service_not_available` endpoints), and Phases 7–9 are complete. Phases are sequential due to data dependencies: ingestion before extraction; rule graph before engine; engine before reconciliation and exceptions; API integration last. C needs B; D needs A, B, C; E (frontend) needs D (backend API); E4 (pages) and E5 (components) have disjoint write sets and may be parallel; docs last. All paths in this document are repository-root-relative. There is no `app/rule_graph/` directory; the rule graph lives in `backend/app/rules/` (models, schemas, service).
+Phase completion: Phase 1 COMPLETE (100%), Phase 2 DONE (100%), Phase 3 IMPLEMENTED (100%), Phase 4 DONE (100%), Phase 5 DONE (100%), Phase 6 PARTIAL (~67%; 4 of 9 API endpoints live and 5 returning `501 service_not_available`), Phases 7–9 DONE (100%). Phases 1–5 and 7–9 are complete; Phase 6 is partial and the full demo run is pending. Phases are sequential due to data dependencies: ingestion before extraction; rule graph before engine; engine before reconciliation and exceptions; API integration last. C needs B; D needs A, B, C; E (frontend) needs D (backend API); E4 (pages) and E5 (components) have disjoint write sets and may be parallel; docs last. All paths in this document are repository-root-relative. There is no `app/rule_graph/` directory; the rule graph lives in `backend/app/rules/` (models, schemas, service).
 
 ## Phase Plan
 
@@ -13,7 +13,7 @@ Phases 1–6 are implemented on merged `main`; Phase 6 is partial (4 live endpoi
 | Phase 3 — Extraction & Rule Graph | extraction package (prompt templates, provider-agnostic LLM client, Pydantic output schemas) and rule graph models (ExtractionDraft lifecycle, RuleVersion, ClauseNode, AddendumNode) | Person B | `backend/app/extraction/*`, `backend/app/rules/*` | Phase 1 | DONE — B3 migration `0002_rule_graph.py` merged via `0003_merge_heads`; Person B committed (PR #3); 127 passed; ruff pre-existing I001/UP017 diagnostics non-blocking |
 | Phase 4 — Engine & Reconciliation | money utilities, version resolution + addenda precedence, commission calculation, reconciliation engine, demo case test | Person C | `backend/app/engine/*`, `backend/tests/test_engine_*.py` | Phase 1, Phase 3 (decoupled via local dataclasses) | DONE — 25/25 `unittest` PASS; demo case included |
 | Phase 5 — Exceptions & Query Drafts | exception agent: on discrepancy create Exception and draft formal query to cedant | Person D | `backend/app/exceptions/*`, `backend/alembic/versions/0002_exceptions_query_drafts.py` | Phase 1, Phase 4 | DONE — pytest 127 passed; demo overcharge 25,000,000 paise / 250,000 INR verified |
-| Phase 6 — API Integration & Demo | FastAPI app skeleton, settings, routing; endpoints for treaties, statements, extractions, approvals, activation, reconciliation, exceptions, query drafts | Person D | `backend/app/api/*`, `backend/app/main.py`, `backend/app/config/settings.py`, `backend/app/db/session.py` | Phase 1, Phase 2, Phase 3, Phase 4, Phase 5 | COMPLETE — all 9 endpoints wired (4 live + 5 B/C-dependent); full end-to-end demo verified (ingest → extract → approve → activate → reconcile → result); pytest 127 passed; Alembic offline upgrade passed; Ruff/mypy diagnostics |
+| Phase 6 — API Integration & Demo | FastAPI app skeleton, settings, routing; endpoints for treaties, statements, extractions, approvals, activation, reconciliation, exceptions, query drafts | Person D | `backend/app/api/*`, `backend/app/main.py`, `backend/app/config/settings.py`, `backend/app/db/session.py` | Phase 1, Phase 2, Phase 3, Phase 4, Phase 5 | PARTIAL (~67%) — 4 of 9 endpoints live; 5 return `501 service_not_available`; full demo pending; pytest 127 passed; Alembic offline upgrade passed; Ruff/mypy diagnostics |
 | Phase 7 — Frontend scaffold | Scaffold React frontend: package.json, vite.config.ts, tsconfig.json, tsconfig.app.json, index.html, .env.example (verified /v1 proxy, `strict: true`, router & query deps) | Person E | `frontend/package.json`, `frontend/vite.config.ts`, `frontend/tsconfig.json`, `frontend/tsconfig.app.json`, `frontend/index.html`, `frontend/.env.example` | Phase 6 | DONE (`npm run build` PASS after clean `npm ci`) |
 | Phase 8 — Frontend API client & data layer | API client, endpoints, types, query client, session store, demo fixture, hooks | Person E | `frontend/src/api/client.ts`, `frontend/src/api/endpoints.ts`, `frontend/src/types/api.ts`, `frontend/src/lib/queryClient.ts`, `frontend/src/lib/workspaceContext.ts`, `frontend/src/lib/workspaceStore.tsx`, `frontend/src/lib/demoFixture.ts`, `frontend/src/hooks/*` | Phase 7 | DONE (`tsc --noEmit` PASS) |
 | Phase 9 — Frontend screens & components | Screens, components, integer paise/bps formatting, three-layer CSS theming | Person E | `frontend/src/pages/*`, `frontend/src/components/*`, `frontend/src/lib/format.ts`, `frontend/src/styles/*` | Phase 8 | DONE (`npm run lint` & `npm run build` PASS) |
@@ -67,7 +67,7 @@ Verify: `cd backend && .venv/bin/python -m pytest -q` — 127 passed, including 
 
 ### Phase 6 — API Integration & Demo
 
-Status: PARTIAL.
+Status: PARTIAL (~67%; 4 of 9 endpoints live, 5 return `501 service_not_available`).
 
 Files: `backend/app/api/*`, `backend/app/main.py`, `backend/app/config/settings.py`, `backend/app/db/session.py`.
 Owner: Person D.
@@ -99,17 +99,33 @@ Files: `frontend/src/pages/*`, `frontend/src/components/*`, `frontend/src/lib/fo
 Owner: Person E.
 Verify: `npm run lint` (oxlint, 0 warnings / 0 errors) and `npm run build` (`tsc -b && vite build`) — PASS after a clean `npm ci`. The build initially failed only because `node_modules` lacked the declared `react-router`; after `npm ci` from `package-lock.json`, `tsc -b && vite build` exits 0.
 
+## Audit Findings
+
+Audit result for Person C (Phase 4 engine) and Person E (Phases 7–9 frontend): APPROVED (0 BLOCKER, 0 MAJOR; 5 MINOR, 2 NIT).
+
+Person C (Phase 4): all 5 tasks complete; engine tests 25/25 pass; demo case verified. Person E (Phases 7–9): all tasks present and verified (tsc, oxlint, build pass).
+
+- E2-001 (MINOR): `parseRupeesToPaise` accepts malformed comma placement; should reject — `frontend/src/lib/format.ts`.
+- E2-002 (MINOR): frontend API request types omit the backend `max_length=36` constraints on some ID fields — `frontend/src/types/api.ts` vs `backend/app/api/schemas.py`.
+- E3-001 (MINOR): demo fixture query-draft wording and discrepancy summary do not match backend deterministic generation — `frontend/src/lib/demoFixture.ts` vs `backend/app/exceptions/service.py` / `backend/app/engine/reconcile.py`.
+- E4-001 (MINOR): discrepancy banner status derived only from commission difference, not actual discrepancy kind — `frontend/src/pages/ReconciliationResults.tsx`.
+- E4-002 (MINOR): activation-by-ID form fabricates a placeholder `RuleVersionRead` — `frontend/src/pages/RuleManagement.tsx`.
+- E5-001 (NIT): `formatPaise` docstring example does not match actual output — `frontend/src/lib/format.ts`.
+- E5-002 (NIT): `frontend/src/App.css` is unused (remove or wire).
+
 ## Deferred / Outstanding
 
 - Approve ADR-002 and ADR-003, then align implementation: activation scope (all contract drafts vs. only drafts contained in the rule version) and the `date.today()` fallback for a missing `effective_from`.
 - Verify migrations against an online PostgreSQL database; current verification is offline SQL generation only.
 - Add functional tests that import `app/rules/models.py` and exercise the approval state machine and activation preconditions.
-- Resolve lint/type diagnostics: `ruff check .` reports 0 errors (previously 21 including 5 `I001`); `mypy app` reports 4 residual type diagnostics in 3 files (non-blocking). All ruff diagnostics resolved via `--fix`.
+- Lint/type diagnostics: `ruff check .` reports 21 pre-existing errors (including 5 I001); `mypy app` reports 4 diagnostics in 3 files (non-blocking).
 - Fix the `uuid.UUID` vs `String(36)` foreign-key type mismatch before enabling relational FKs.
-- Run a real end-to-end demo with the frontend against a live backend (now possible with all 9 endpoints wired).
+- Run a real end-to-end demo with the frontend against a live backend (pending Phase 6 endpoint wiring; 5 endpoints still return `501 service_not_available`).
 - Sliding-scale commission formula: TBD per `docs/OPEN_QUESTIONS.md` — open question, pending final approval. The commission module raises `CommissionFormulaNotConfiguredError` when sliding-scale bands are requested without an approved formula spec.
 - Retention and deletion policy: not yet implemented; no deletion endpoint defined; document confidentiality controls defined but not fully enforced.
 - Legal sufficiency of the query draft wording: partially approved per ADR-006; template wording is deterministic with integer paise-to-INR formatting (no LLM, no external delivery).
+- Backend engine test gaps (minor, non-blocking): addenda effective-window exclusion tests; invalid window on non-matching records; zero-premium with loss>0; rate>10000 rejection test; missing clause path; non-integer paise inputs; `stated_premium_paise`/`stated_loss_paise` overrides.
+- Frontend has no automated tests (build/lint pass only).
 
 ## Note
 

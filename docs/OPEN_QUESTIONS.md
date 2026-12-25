@@ -67,3 +67,19 @@ Open — optional cleanup. Current status: `ruff check app/rules/models.py` repo
 
 ### Missing foreign key on `extraction_drafts.source_document_id` to `raw_documents.id`
 Open. Current status: no FK constraint is declared. `extraction_drafts.source_document_id` is `UUID(as_uuid=True)` while `raw_documents.id` is `String(36)`, so adding the FK requires an approved migration that aligns the two types first (for example, converting the referenced column to UUID or the referencing column to String(36)). Related: `statements.raw_document_id` already uses `String(36)` -> `raw_documents.id` correctly.
+
+### Recent audit findings (Person C / Person E) — 2026-12-25
+
+Audit result: APPROVED (0 BLOCKER, 0 MAJOR; 5 MINOR, 2 NIT).
+Person C (Phase 4): all 5 tasks complete; engine tests 25/25 pass; demo case verified.
+Person E (Phases 7–9): all tasks present and verified (tsc, oxlint, build pass).
+
+- E2-001: `frontend/src/lib/format.ts` — `parseRupeesToPaise` accepts malformed comma placement; should reject.
+- E2-002: `frontend/src/types/api.ts` — missing `max_length=36` constraints on some ID fields; compare backend schemas.
+- E3-001: `frontend/src/lib/demoFixture.ts` — query-draft wording and discrepancy summary do not match backend deterministic generation (`backend/app/exceptions/service.py`, `backend/app/engine/reconcile.py`).
+- E4-001: `frontend/src/pages/ReconciliationResults.tsx` — discrepancy banner status derived only from commission difference, not actual discrepancy kind.
+- E4-002: `frontend/src/pages/RuleManagement.tsx` — activation-by-ID form fabricates a placeholder `RuleVersionRead`.
+- E5-001: `frontend/src/lib/format.ts` — `formatPaise` docstring example does not match actual output.
+- E5-002: `frontend/src/App.css` — unused file; remove or wire.
+- Backend engine test gaps (minor, non-blocking): addenda effective-window exclusion tests; invalid window on non-matching records; zero-premium with loss > 0; rate > 10000 rejection test; missing clause path; non-integer paise inputs; `stated_premium_paise` / `stated_loss_paise` overrides.
+- Frontend has no automated tests (build/lint pass only).
