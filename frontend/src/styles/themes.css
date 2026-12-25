@@ -1,0 +1,115 @@
+/* Layer 2: Semantic Design Tokens
+ * Maps primitive tokens to meaning-based roles for light and dark themes.
+ * Switched via data-theme="light" | "dark" on <html>.
+ */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-canvas: var(--p-neutral-50);
+  --bg-surface: var(--p-neutral-0);
+  --bg-surface-raised: var(--p-neutral-0);
+  --bg-subtle: var(--p-neutral-25);
+  --bg-muted: var(--p-neutral-100);
+  --bg-overlay: rgba(17, 24, 34, 0.45);
+
+  --text-primary: var(--p-neutral-900);
+  --text-secondary: var(--p-neutral-600);
+  --text-muted: var(--p-neutral-500);
+  --text-inverse: var(--p-neutral-0);
+
+  --border-subtle: var(--p-neutral-100);
+  --border-default: var(--p-neutral-200);
+  --border-strong: var(--p-neutral-300);
+
+  --accent-primary: var(--p-teal-600);
+  --accent-primary-hover: var(--p-teal-700);
+  --accent-primary-subtle: var(--p-teal-50);
+  --accent-primary-border: var(--p-teal-200);
+  --accent-primary-text: var(--p-teal-800);
+
+  --focus-ring: var(--p-teal-500);
+
+  --status-success-bg: var(--p-green-50);
+  --status-success-border: var(--p-green-200);
+  --status-success-text: var(--p-green-800);
+
+  --status-warning-bg: var(--p-amber-50);
+  --status-warning-border: var(--p-amber-200);
+  --status-warning-text: var(--p-amber-800);
+
+  --status-danger-bg: var(--p-red-50);
+  --status-danger-border: var(--p-red-200);
+  --status-danger-text: var(--p-red-800);
+
+  --status-info-bg: var(--p-blue-50);
+  --status-info-border: var(--p-blue-200);
+  --status-info-text: var(--p-blue-800);
+
+  --status-neutral-bg: var(--p-neutral-100);
+  --status-neutral-border: var(--p-neutral-200);
+  --status-neutral-text: var(--p-neutral-700);
+
+  --shadow-card: var(--p-shadow-sm);
+  --shadow-popover: var(--p-shadow-md);
+  --shadow-modal: var(--p-shadow-lg);
+
+  --skeleton-base: var(--p-neutral-100);
+  --skeleton-shine: var(--p-neutral-50);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg-canvas: var(--p-neutral-950);
+  --bg-surface: var(--p-neutral-900);
+  --bg-surface-raised: var(--p-neutral-800);
+  --bg-subtle: #141c27;
+  --bg-muted: var(--p-neutral-800);
+  --bg-overlay: rgba(5, 8, 12, 0.72);
+
+  --text-primary: #eef2f6;
+  --text-secondary: #b7c2d0;
+  --text-muted: #8b99ab;
+  --text-inverse: var(--p-neutral-950);
+
+  --border-subtle: #1f2937;
+  --border-default: #293545;
+  --border-strong: #3b4b5f;
+
+  --accent-primary: var(--p-teal-400);
+  --accent-primary-hover: var(--p-teal-300);
+  --accent-primary-subtle: rgba(47, 178, 158, 0.14);
+  --accent-primary-border: rgba(47, 178, 158, 0.35);
+  --accent-primary-text: var(--p-teal-200);
+
+  --focus-ring: var(--p-teal-400);
+
+  --status-success-bg: rgba(20, 122, 67, 0.18);
+  --status-success-border: rgba(105, 207, 150, 0.32);
+  --status-success-text: #86e2ab;
+
+  --status-warning-bg: rgba(159, 96, 7, 0.2);
+  --status-warning-border: rgba(247, 218, 138, 0.32);
+  --status-warning-text: #f9d678;
+
+  --status-danger-bg: rgba(185, 43, 43, 0.2);
+  --status-danger-border: rgba(251, 197, 197, 0.32);
+  --status-danger-text: #f9a4a4;
+
+  --status-info-bg: rgba(31, 95, 186, 0.2);
+  --status-info-border: rgba(186, 212, 251, 0.32);
+  --status-info-text: #a1c6fb;
+
+  --status-neutral-bg: var(--p-neutral-800);
+  --status-neutral-border: var(--p-neutral-700);
+  --status-neutral-text: #cbd4df;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-popover: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 20px 48px rgba(0, 0, 0, 0.6);
+
+  --skeleton-base: #1f2937;
+  --skeleton-shine: #2a3647;
+}

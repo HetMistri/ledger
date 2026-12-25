@@ -86,4 +86,4 @@ Or start both services via `./start.sh` (Unix) or `.\start.ps1` (Windows).
 
 ## Status
 
-Scaffolding in place (Docker, start scripts, Vite frontend, backend stubs); implementation not yet started.
+Frontend (Person E, tasks E1–E5) is implemented and verified locally (`tsc --noEmit`, `oxlint`, `npm run build`, integer paise/bps assertions); backend remains scaffolding stubs pending Persons A–D implementation and final contract alignment.

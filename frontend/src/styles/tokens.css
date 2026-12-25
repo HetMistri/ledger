@@ -1,0 +1,131 @@
+/* Layer 1: Primitive Design Tokens
+ * Raw visual values only. Never reference these directly in components;
+ * always consume Layer 2 semantic tokens (--color-*, --space-*, etc.)
+ * or Layer 3 component tokens.
+ */
+
+:root {
+  /* Neutrals (cool ledger slate) */
+  --p-neutral-0: #ffffff;
+  --p-neutral-25: #fafbfc;
+  --p-neutral-50: #f4f6f8;
+  --p-neutral-100: #eaedf1;
+  --p-neutral-200: #d5dbe3;
+  --p-neutral-300: #b3becc;
+  --p-neutral-400: #8594a8;
+  --p-neutral-500: #5c6b7e;
+  --p-neutral-600: #414e5f;
+  --p-neutral-700: #2b3644;
+  --p-neutral-800: #1b2430;
+  --p-neutral-900: #111822;
+  --p-neutral-950: #0a0f16;
+
+  /* Brand / Primary (institutional deep teal) */
+  --p-teal-50: #effaf8;
+  --p-teal-100: #d3f2ec;
+  --p-teal-200: #a5e5d9;
+  --p-teal-300: #69cfbe;
+  --p-teal-400: #2fb29e;
+  --p-teal-500: #149181;
+  --p-teal-600: #0f7368;
+  --p-teal-700: #0e5c54;
+  --p-teal-800: #0d4a44;
+  --p-teal-900: #0a3632;
+
+  /* Status: Success / Match / Approved */
+  --p-green-50: #eefbf3;
+  --p-green-100: #d3f5e0;
+  --p-green-200: #a9e9c4;
+  --p-green-600: #147a43;
+  --p-green-700: #106035;
+  --p-green-800: #0c4829;
+  --p-green-900: #082e1b;
+
+  /* Status: Warning / Pending / Under-accrual */
+  --p-amber-50: #fef9ec;
+  --p-amber-100: #fceec7;
+  --p-amber-200: #f7da8a;
+  --p-amber-600: #9f6007;
+  --p-amber-700: #7f4b06;
+  --p-amber-800: #623907;
+  --p-amber-900: #3e2304;
+
+  /* Status: Danger / Overcharge / Rejected / Discrepancy */
+  --p-red-50: #fef2f2;
+  --p-red-100: #fee1e1;
+  --p-red-200: #fbc5c5;
+  --p-red-600: #b92b2b;
+  --p-red-700: #962222;
+  --p-red-800: #771b1b;
+  --p-red-900: #4c1111;
+
+  /* Status: Info / Draft / Synthetic */
+  --p-blue-50: #eff5fe;
+  --p-blue-100: #dbe9fd;
+  --p-blue-200: #bad4fb;
+  --p-blue-600: #1f5fba;
+  --p-blue-700: #184c96;
+  --p-blue-800: #143d78;
+  --p-blue-900: #0c264c;
+
+  /* Typography */
+  --p-font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --p-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  --p-text-xs: 0.75rem;
+  --p-text-sm: 0.8125rem;
+  --p-text-base: 0.875rem;
+  --p-text-md: 0.9375rem;
+  --p-text-lg: 1.0625rem;
+  --p-text-xl: 1.25rem;
+  --p-text-2xl: 1.5rem;
+
+  --p-leading-tight: 1.25;
+  --p-leading-normal: 1.5;
+  --p-leading-relaxed: 1.65;
+
+  --p-weight-normal: 400;
+  --p-weight-medium: 500;
+  --p-weight-semibold: 600;
+  --p-weight-bold: 700;
+
+  /* Spacing scale (4px base) */
+  --p-space-1: 0.25rem;
+  --p-space-2: 0.5rem;
+  --p-space-3: 0.75rem;
+  --p-space-4: 1rem;
+  --p-space-5: 1.25rem;
+  --p-space-6: 1.5rem;
+  --p-space-8: 2rem;
+  --p-space-10: 2.5rem;
+  --p-space-12: 3rem;
+
+  /* Radii */
+  --p-radius-sm: 4px;
+  --p-radius-md: 6px;
+  --p-radius-lg: 10px;
+  --p-radius-xl: 12px;
+  --p-radius-pill: 9999px;
+
+  /* Shadows */
+  --p-shadow-sm: 0 1px 2px rgba(10, 15, 22, 0.05);
+  --p-shadow-md: 0 4px 12px rgba(10, 15, 22, 0.08), 0 1px 3px rgba(10, 15, 22, 0.04);
+  --p-shadow-lg: 0 16px 40px rgba(10, 15, 22, 0.16), 0 4px 12px rgba(10, 15, 22, 0.08);
+
+  /* Z-index layers */
+  --p-z-base: 0;
+  --p-z-sticky: 20;
+  --p-z-overlay: 40;
+  --p-z-modal: 50;
+  --p-z-toast: 60;
+
+  /* Motion */
+  --p-duration-fast: 120ms;
+  --p-duration-base: 180ms;
+  --p-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout */
+  --p-sidebar-width: 248px;
+  --p-topbar-height: 56px;
+  --p-content-max-width: 1280px;
+}
