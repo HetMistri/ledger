@@ -6,9 +6,9 @@ Each person owns a slice. Dependencies: C needs B; D needs A, B, C; E (frontend)
 
 ## Person A — Ingestion & Data
 
-- A1: ingestion package: accept treaty files / EDGAR references / statement JSON; store raw payload with checksum and metadata.
-- A2: synthetic quarterly cedant statement fixtures for demo and tests.
-- A3: statement schema definition - documented as open question (see docs/OPEN_QUESTIONS.md).
+- A1: ingestion package: accept treaty files / EDGAR references / statement JSON; store raw payload with checksum and metadata. — Verified (2026-12-25; reference-only EDGAR, private local storage; `backend/app/ingestion/`)
+- A2: synthetic quarterly cedant statement fixtures for demo and tests. — Verified (2026-12-25; `backend/tests/fixtures/statements/`, exposed via `app.ingestion.fixtures`)
+- A3: statement schema definition. — Verified (2026-12-25; integer paise INR, `rate_bps`, strict Pydantic v2; see docs/OPEN_QUESTIONS.md)
 
 ## Person B — Extraction & Rule Graph
 

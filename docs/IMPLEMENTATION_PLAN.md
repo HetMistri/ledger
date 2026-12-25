@@ -8,8 +8,8 @@ Phased plan. Phases are sequential due to data dependencies: ingestion before ex
 
 | Phase | Scope | Owner person(s) | Files | Dependencies | Verification |
 | --- | --- | --- | --- | --- | --- |
-| Phase 1 — Foundation & Schema | Project scaffolding: pyproject.toml, app/config/settings.py, initial Alembic schema | Person D | pyproject.toml, app/config/settings.py, alembic/versions/0001_initial_schema.py | — | uv run alembic upgrade head |
-| Phase 2 — Ingestion | accept treaty files / EDGAR references / statement JSON; store raw payload with checksum and metadata | Person A | app/ingestion/* | Phase 1 | pytest |
+| Phase 1 — Foundation & Schema | Project scaffolding: pyproject.toml, app/config/settings.py, initial Alembic schema; A1 handoff: SQLAlchemy base/models for RawDocument and Statement, alembic.ini, initial migration | Person D (with A1 handoff models) | pyproject.toml, app/config/settings.py, alembic.ini, alembic/versions/0001_initial_schema.py, app/db/* | — | uv run alembic upgrade head --sql (verified); PostgreSQL upgrade pending Person D |
+| Phase 2 — Ingestion | accept treaty files / EDGAR references / statement JSON; store raw payload with checksum and metadata; statement schema and synthetic fixtures | Person A | app/ingestion/*, tests/fixtures/statements/* | Phase 1 | pytest (81 passed, 1 POSIX-only skip) |
 | Phase 3 — Extraction & Rule Graph | extraction package (prompt templates, provider-agnostic LLM client, Pydantic output schemas) and rule graph models (ExtractionDraft lifecycle, RuleVersion, ClauseNode, AddendumNode) | Person B | app/extraction/*, app/rules/* | Phase 1 | pytest |
 | Phase 4 — Engine & Reconciliation | money utilities, version resolution + addenda precedence, commission calculation, reconciliation engine, demo case test | Person C | app/engine/* | Phase 1, Phase 3 | pytest (incl. demo case) |
 | Phase 5 — Exceptions & Query Drafts | exception agent: on discrepancy create Exception and draft formal query to cedant | Person D | app/exceptions/* | Phase 1, Phase 4 | pytest |
@@ -22,8 +22,8 @@ Phased plan. Phases are sequential due to data dependencies: ingestion before ex
 
 ### Phase 1 — Foundation & Schema
 
-Files: pyproject.toml, app/config/settings.py, alembic/versions/0001_initial_schema.py.
-Owner: Person D.
+Files: pyproject.toml, app/config/settings.py, alembic.ini, alembic/env.py, alembic/versions/0001_initial_schema.py, app/db/base.py, app/db/models.py.
+Owner: Person D, with A1 authorized to establish the SQLAlchemy base and `RawDocument` / `Statement` models plus initial migration as a clean handoff (approved 2026-12-25).
 Verify: uv run alembic upgrade head.
 
 ### Phase 2 — Ingestion
@@ -31,6 +31,7 @@ Verify: uv run alembic upgrade head.
 Files: app/ingestion/*.
 Owner: Person A.
 Verify: pytest.
+Handoff to Person D: `app/ingestion/service.py` exposes `IngestionService` for API wiring; `app/ingestion/schemas.py` defines validated statement/EDGAR request schemas; `app/db/models.py` defines `RawDocument` and `Statement`.
 
 ### Phase 3 — Extraction & Rule Graph
 

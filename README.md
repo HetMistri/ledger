@@ -17,16 +17,16 @@ Reinsurers receive quarterly statements (bordereaux) from insurers (cedants) det
 
 ## Demo Moment
 
-A cedant statement applies a 32.5% commission on a premium of 10,000,000 units (see the INR/paise convention in ADR-004), while the active addendum plus loss ratio dictates 30%. The engine catches the $250,000 overcharge (2.5% of the premium) and cites the exact overriding clause/addendum.
+A cedant statement applies a 32.5% commission (325,000,000 paise) on a premium of 1,000,000,000 paise (10,000,000 INR; see the INR/paise convention in ADR-004), while the active addendum plus loss ratio dictates 30% (300,000,000 paise). The engine catches the 25,000,000 paise (250,000 INR) overcharge (2.5% of the premium) and cites the exact overriding clause/addendum.
 
 ## Tech Stack
 
-- Python 3.12 — Recommended — pending final approval
-- FastAPI — Recommended — pending final approval
-- PostgreSQL — Recommended — pending final approval
-- SQLAlchemy 2.x + Alembic — Recommended — pending final approval
-- LangChain-style provider-agnostic structured-output LLM client — Recommended — pending final approval
-- pytest/ruff/mypy — Recommended — pending final approval
+- Python >=3.12 — Accepted (ADR-001)
+- FastAPI — Accepted (ADR-001)
+- PostgreSQL — Accepted (ADR-001)
+- SQLAlchemy 2.x + Alembic — Accepted (ADR-001)
+- LangChain-style provider-agnostic structured-output LLM client — Accepted (ADR-001)
+- pytest/ruff/mypy — Accepted (ADR-001)
 
 ## Frontend
 
@@ -86,4 +86,4 @@ Or start both services via `./start.sh` (Unix) or `.\start.ps1` (Windows).
 
 ## Status
 
-Scaffolding in place (Docker, start scripts, Vite frontend, backend stubs); implementation not yet started.
+Scaffolding in place (Docker, start scripts, Vite frontend). Person A ingestion, statement schema, SQLAlchemy base/models, and initial Alembic migration are implemented and verified with pytest (`backend/tests/`); remaining phases are not yet implemented.

@@ -41,7 +41,7 @@ Recommended — pending final approval. The version resolution algorithm, restat
 
 ## Demo Case
 
-The statement states a 32.5% commission on a premium of 10,000,000 (units; INR/paise convention per ADR-004). The contractually required commission is 30%, derived from the active addendum plus loss ratio. The overcharge is 2.5% of the premium = 250,000. The engine must report the overcharge and cite the exact overriding clause/addendum.
+The statement states a 32.5% commission (325,000,000 paise) on a premium of 1,000,000,000 paise (10,000,000 INR; INR/paise convention per ADR-004). The contractually required commission is 30% (300,000,000 paise), derived from the active addendum plus loss ratio. The overcharge is 2.5% of the premium = 25,000,000 paise (250,000 INR). The engine must report the overcharge and cite the exact overriding clause/addendum.
 
 ## API Contract Summary
 

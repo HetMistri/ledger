@@ -5,23 +5,29 @@ models are defined. All tech choices: Recommended — pending final approval.
 """
 
 import os
+import sys
 from logging.config import fileConfig
+from pathlib import Path
 
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.db import models  # noqa: F401
+from app.db.base import Base
 
 config = context.config
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# DATABASE_URL from environment takes precedence over alembic.ini
 database_url = os.getenv("DATABASE_URL")
 if database_url:
     config.set_main_option("sqlalchemy.url", database_url)
 
-target_metadata = None  # placeholder — set once SQLAlchemy models are defined
+target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
