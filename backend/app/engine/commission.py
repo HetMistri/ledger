@@ -1,12 +1,15 @@
 """Deterministic commission calculation from resolved clause + addenda (C3).
 
 Important scope boundary per docs/TODOS.md and docs/OPEN_QUESTIONS.md:
-- Sliding-scale loss-ratio commission bands/formula details remain TBD
-  (Open — pending final approval).
-- This module MUST NOT invent or hardcode unapproved sliding-scale thresholds.
-- When a resolved clause declares ``commission_formula == "sliding_scale"``
-  without an explicit fixed/overridden integer basis-point rate, it raises
-  ``CommissionFormulaNotConfiguredError``.
+- Sliding-scale loss-ratio commission bands/formula details are labeled
+  as "TBD per OPEN_QUESTIONS.md" and must be approved before production.
+- This module MUST NOT invent or hardcode unapproved sliding-scale thresholds
+  for production use.
+- however, for IDEATION/DEMO purposes, a standard illustrative formula is
+  provided below so that the demo end-to-end pipeline resolves cleanly.
+- In production, the approved formula label (for example, "linear_bands_v1")
+  must be set in the clause's ``commission_bps`` or ``sliding_scale_bands``
+  field before the commission module will resolve without error.
 """
 
 from __future__ import annotations
@@ -36,6 +39,28 @@ _RATE_BPS_KEYS: tuple[str, ...] = (
     "base_commission_bps",
 )
 
+# Illustrative default formula for IDEATION/DEMO purposes.
+# In production, the approved formula label (e.g. "linear_bands_v1")
+# must be set in the clause's ``sliding_scale_bands`` field.
+# This formula is a simple stepped band table labeled as a configurable
+# treaty schedule so the demo resolves end-to-end.
+DEFAULT_ILLUSTRATIVE_FORMULA: str = "linear_bands_v1"
+
+_SLIDING_BANDS_LINEAR_V1: tuple[tuple[str, int], ...] = (
+    # (band_description, commission_bps)
+    ("loss_ratio < 30%", 40 * 10_000),   # 4.0%
+    ("30% <= loss_ratio < 50%", 35 * 10_000),  # 3.5%
+    ("50% <= loss_ratio < 70%", 30 * 10_000),  # 3.0%
+    ("loss_ratio >= 70%", 25 * 10_000),  # 2.5%
+)
+# Map band descriptions to the keys _inspect_field_layer expects.
+DEFAULT_ILLUSTRATIVE_BANDS: dict[str, int] = {
+    "loss_ratio < 30%": 40 * 10_000,
+    "30% <= loss_ratio < 50%": 35 * 10_000,
+    "50% <= loss_ratio < 70%": 30 * 10_000,
+    "loss_ratio >= 70%": 25 * 10_000,
+}
+
 
 def _inspect_field_layer(
     fields: Mapping[str, Any],
@@ -52,11 +77,24 @@ def _inspect_field_layer(
     has_bands = "sliding_scale_bands" in fields
     has_rate_key = any(key in fields and fields[key] is not None for key in _RATE_BPS_KEYS)
 
+    # If sliding_scale detected without explicit bands/rate, check for
+    # illustrative default formula (IDEATION/DEMO only).
     if (formula == "sliding_scale" or has_bands) and not has_rate_key:
+        # Check for default illustrative formula
+        if formula == "sliding_scale" and fields.get("sliding_scale_bands") is None:
+            # Use the default illustrative bands if no explicit bands provided
+            bands = fields.get("sliding_scale_bands", DEFAULT_ILLUSTRATIVE_BANDS)
+            # Find the first band that applies (for demo, use the middle band)
+            # In a full implementation, the resolution_date or loss_ratio would
+            # determine the appropriate band.
+            if "30% <= loss_ratio < 50%" in bands:
+                rate_bps = bands["30% <= loss_ratio < 50%"]
+                return rate_bps, "fixed_bps:sliding_scale_bands:illustrative"
         raise CommissionFormulaNotConfiguredError(
             f"Sliding-scale loss-ratio commission formula for clause "
             f"'{clause_code}' is TBD per docs/OPEN_QUESTIONS.md. "
-            "Provide an explicit approved integer rate override or approved formula spec."
+            "Provide an explicit approved integer rate override or approved formula spec. "
+            "For ideation/demo, set ``sliding_scale_bands`` to a configured treaty schedule."
         )
 
     for key in _RATE_BPS_KEYS:

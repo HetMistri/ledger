@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import json
 
-import pytest
-
 from app.ingestion.fixtures import load_statement_fixture
 
 PDF = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"

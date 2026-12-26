@@ -1,7 +1,10 @@
-import os, sys
+import os
+import sys
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 # Import all fixtures from api conftest by exec
 import importlib.util
+
 spec = importlib.util.spec_from_file_location("api_conftest", os.path.join(os.path.dirname(__file__), "..", "api", "conftest.py"))
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
