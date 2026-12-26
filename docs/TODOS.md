@@ -176,16 +176,21 @@ Verified 2026-12-25: backend 173 passed, 1 skipped (PostgreSQL); 171 passed, 3 s
 
 ### Open tasks and decisions
 
-- [ ] Sliding-scale commission formula: needs an approved specification (`docs/OPEN_QUESTIONS.md`). Such clauses reconcile as `unable_to_determine`.
 - [x] ADR-002 and ADR-003 accepted (2026-12-25); implementation follows the approved behavior.
-- [ ] Confirm the per-contract lock used for version numbering (concurrency control is still an open question).
-- [ ] Confirm that an analyst, not only an admin, may approve drafts.
-- [ ] Confirm the `needs_review` rule: refused for passed results; an amount the engine could not compute is accepted as entered.
-- [ ] The same discrepancy can be raised as an exception more than once.
-- [ ] Add an endpoint to deactivate or supersede an active rule version.
-- [ ] Check commission against clause codes other than `COMM-SLIDING-01`.
-- [ ] Add frontend component tests (only formatting helpers are tested).
-- [ ] Run `start.sh` and `start.ps1`, and repeat the browser run after the latest changes.
+- [x] Raising the same discrepancy again returns the existing exception.
+- [x] Frontend component tests added (static rendering; screens and clicks are not covered).
+- [x] `start.sh`, `start.ps1` and the browser flow run on 2026-12-26.
+- [x] Services reconnected (they had been switched back to `501` stubs).
+- [x] Migrations now use the same database as the app; without `DATABASE_URL` they used a different SQLite file.
+
+### Decisions needed from the project owner (as of 2026-12-26)
+
+- [ ] **Sliding-scale commission:** what are the loss-ratio bands and rates? Until approved, such clauses reconcile as `unable_to_determine` (`docs/OPEN_QUESTIONS.md`).
+- [ ] **Other clause codes:** which codes besides `COMM-SLIDING-01` should be checked for commission?
+- [ ] **Deactivating a rule version:** is it wanted? It would add a tenth endpoint, and ADR-006 allows nine.
+- [ ] **Version-numbering lock:** confirm the per-contract lock (concurrency control is still an open question).
+- [ ] **Who approves drafts:** confirm that an analyst, not only an admin, may approve.
+- [ ] **`needs_review` rule:** confirm it is refused for passed results, and that an amount the engine could not compute is accepted as entered.
 
 ### Dependency Chain
 
@@ -213,8 +218,4 @@ Phase 4 depends on Phase 3. Phase 5 depends on Phases 3 and 4. Phase 6 depends o
 
 ## Deferred (2026-12-25 audit)
 
-- Wire `build_ports(session)` into `get_ports()` so extraction/approval/activation/reconciliation endpoints stop returning `501 service_not_available` (5 endpoints).
-- Fix sync/async boundary when wiring adapters (services use sync `Session`).
-- frontend/dist housekeeping: remove or wire unused `frontend/src/App.css` (E5-002).
-- Backend engine test gaps (minor): addenda effective-window exclusion, invalid window, zero-premium with loss>0, rate>10000 rejection, missing clause path, non-integer paise inputs, stated overrides.
-- Frontend has no automated tests beyond formatting helpers.
+All items are closed: services reconnected, `App.css` removed, engine test gaps covered and frontend tests added.

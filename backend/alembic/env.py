@@ -1,11 +1,11 @@
 """Alembic environment configured from DATABASE_URL with all SQLAlchemy models registered."""
 
-import os
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
+from app.config.settings import Settings
 from app.db.base import Base
 from app.exceptions import models as _exceptions  # noqa: F401
 from app.reconciliation import models as _reconciliation  # noqa: F401
@@ -16,9 +16,8 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-database_url = os.getenv("DATABASE_URL")
-if database_url:
-    config.set_main_option("sqlalchemy.url", database_url)
+# Migrate the same database the app uses: environment, then .env, then default.
+config.set_main_option("sqlalchemy.url", Settings().DATABASE_URL.replace("%", "%%"))
 
 target_metadata = Base.metadata
 

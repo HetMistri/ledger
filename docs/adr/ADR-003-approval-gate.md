@@ -29,4 +29,4 @@ Recommended — pending final approval. Every ExtractionDraft must be approved (
 
 ## Deviation note (2026-12-25 audit)
 
-Implementation is stricter than this ADR: activation checks every extraction draft for the contract, not only drafts contained in the rule version. See docs/OPEN_QUESTIONS.md (Activation precondition scope).
+Correction (2026-12-26): activation checks the draft belonging to the rule version, as this ADR words it, not every draft on the contract. See docs/OPEN_QUESTIONS.md (Activation precondition scope).

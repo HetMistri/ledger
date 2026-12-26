@@ -9,7 +9,7 @@ from fastapi import Depends, Header, Request
 from sqlalchemy.orm import Session
 
 from app.api.errors import ApiError
-from app.api.ports import ServicePorts, default_ports
+from app.api.ports import ServicePorts, build_ports
 from app.config.settings import Settings, get_settings
 from app.db.session import get_session
 from app.exceptions.service import ExceptionService
@@ -76,5 +76,5 @@ def get_exception_service(
     return ExceptionService(session, ingestion)
 
 
-def get_ports() -> ServicePorts:
-    return default_ports()
+def get_ports(session: Annotated[Session, Depends(get_session)]) -> ServicePorts:
+    return build_ports(session)

@@ -45,7 +45,7 @@ Status: DONE.
 
 Files: `backend/app/extraction/*`, `backend/app/rules/` (models, schemas, service). There is no `backend/app/rule_graph/` directory.
 Owner: Person B.
-Verify: `cd backend && .venv/bin/python -m pytest -q` — 127 passed; `py_compile`/imports pass; `ruff` reports pre-existing `I001`/`UP017` diagnostics (non-blocking); `0002_rule_graph.py` merged via `0003_merge_heads`; Person B commit `c9833cc` and PR #3 merged.
+Verify: `cd backend && uv run pytest -q` — 175 passed, 1 skipped (PostgreSQL); `uv run ruff check .` and `uv run mypy app` — clean.
 Notes: the services use the synchronous `Session` from `backend/app/db/session.py`.
 
 ### Phase 4 — Engine & Reconciliation
@@ -67,12 +67,12 @@ Verify: `cd backend && .venv/bin/python -m pytest -q` — 127 passed, including 
 
 ### Phase 6 — API Integration & Demo
 
-Status: PARTIAL.
+Status: DONE.
 
 Files: `backend/app/api/*`, `backend/app/main.py`, `backend/app/config/settings.py`, `backend/app/db/session.py`.
 Owner: Person D.
 Verify: `cd backend && .venv/bin/python -m pytest -q` — 127 passed; `.venv/bin/alembic upgrade head --sql` — PASS (offline); `.venv/bin/ruff check .` — 21 errors, including 5 `I001`; `.venv/bin/mypy app` — 4 errors in 3 files.
-Note: 4 of 9 `/v1` endpoints are live; 5 (extractions, approvals, activation, reconcile, get-reconciliation) return `501 service_not_available`. Sync adapters exist (`build_ports(session)`) but are quarantined — `get_ports()` returns `default_ports()` stubs. Contract: ADR-006 Accepted.
+Note: All 9 `/v1` endpoints are live and backed by the database. Contract: ADR-006 Accepted.
 
 ### Phase 7 — Frontend scaffold
 

@@ -67,15 +67,6 @@ class _UnavailableReconciliationService:
         raise ServiceUnavailableError("reconciliation result store")
 
 
-def default_ports() -> ServicePorts:
-    """Default ports using unavailable stubs (501 service_not_available)."""
-    return ServicePorts(
-        extraction=_UnavailableExtractionService(),
-        rule_versions=_UnavailableRuleVersionService(),
-        reconciliation=_UnavailableReconciliationService(),
-    )
-
-
 def build_ports(session: Session) -> ServicePorts:
     """Wire the real services to one request-scoped session."""
     return ServicePorts(

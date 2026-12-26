@@ -107,3 +107,22 @@ def test_incomplete_result_can_be_sent_for_review(client):
     assert post(client, body).status_code == 201
     invented = {**body, "citation": {"clause_code": "X", "addendum_ref": "ADD-MADE-UP"}}
     assert post(client, invented).status_code == 422
+
+
+def test_raising_the_same_discrepancy_again_returns_the_first(client, overcharge):
+    first = post(client, overcharge)
+    again = post(client, {**overcharge, "citation": {"clause_code": "COMM-SLIDING-01"}})
+    assert first.status_code == again.status_code == 201
+    assert again.json()["id"] == first.json()["id"]
+    assert again.json()["query_draft"]["id"] == first.json()["query_draft"]["id"]
+
+
+def test_a_new_reconciliation_can_raise_its_own_exception(client, overcharge):
+    first = post(client, overcharge).json()
+    later = client.post(
+        "/v1/reconcile",
+        json={"statement_id": overcharge["statement_id"], "resolution_date": "2026-04-01"},
+    ).json()
+    second = post(client, {**overcharge, "reconciliation_id": later["id"]})
+    assert second.status_code == 201, second.text
+    assert second.json()["id"] != first["id"]

@@ -12,3 +12,5 @@ dist/
 .mypy_cache/
 .pytest_cache/
 *.log
+*.db
+private_storage/

@@ -47,8 +47,7 @@ def test_bearer_mode_denies_by_default_and_enforces_roles(bearer_client):
     assert forbidden.json()["error"]["code"] == "forbidden"
 
     allowed = bearer_client.post("/v1/rule-versions/version-1/activate", headers=admin)
-    assert allowed.status_code == 501
-    assert allowed.json()["error"]["code"] == "service_not_available"
+    assert allowed.status_code == 404
 
 
 def test_create_treaty_wires_ingestion_service(client):
