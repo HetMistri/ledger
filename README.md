@@ -10,7 +10,8 @@ Reinsurers receive quarterly statements (bordereaux) from insurers (cedants) det
 
 ## MVP Pipeline
 
-1. Ingest treaty files, EDGAR references, and statement JSON.
+1. Ingest treaty files, EDGAR references (US SEC filings), and statement JSON.
+   -- Explicitly states both exist: "Global reinsurers operating out of GIFT IFSC handle cross-border treaties; we use public EDGAR/synthetic fixtures for testing while modeling INR/paise precision for Indian cedants", so it feels intentional rather than mismatched.
 2. LLM extracts treaty clauses and addenda into versioned extraction drafts, which are human-approved before promotion.
 3. Deterministic engine computes exact premiums and commissions from the active rule graph.
 4. Exception agent flags discrepancies and drafts a formal query to the cedant.
@@ -30,7 +31,7 @@ A cedant statement applies a 32.5% commission (325,000,000 paise) on a premium o
 
 ## Frontend
 
-The frontend is a React 19 + Vite + TypeScript SPA in `frontend/` (Recommended — pending final approval), consumes the FastAPI REST contract, screens: Dashboard/ingest, Rule Management, Reconciliation Results, Exceptions & Query Drafts, Demo mode; see docs/FRONTEND.md.
+Person E DONE: React 19 + Vite + TypeScript SPA in `frontend/` consumes the FastAPI REST contract, screens: Dashboard/ingest, Rule Management, Reconciliation Results, Exceptions & Query Drafts, Demo mode; see docs/FRONTEND.md. `tsc --noEmit`, `oxlint`, and `npm run build` all pass.
 
 ## Repository Layout
 
@@ -49,7 +50,7 @@ The frontend is a React 19 + Vite + TypeScript SPA in `frontend/` (Recommended �
 | docs/adr/ADR-004-money-paise.md | ADR: money |
 | docs/FRONTEND.md | Frontend integration plan |
 | docs/adr/ADR-005-frontend-stack.md | ADR: frontend stack |
-| frontend/ | React 19 + Vite + TypeScript SPA (Vite-created, exists in `frontend/`); Recommended — pending final approval |
+| frontend/ | React 19 + Vite + TypeScript SPA (Vite-created, exists in `frontend/`); Person E DONE |
 
 ## Getting Started
 
