@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import cast
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -155,11 +155,42 @@ class ExceptionService:
             return request.citation
         raise InvalidDiscrepancyError("citation does not match the reconciliation")
 
+    def _find_existing(self, request: ExceptionCreateRequest) -> ExceptionRecord | None:
+        """Return the exception already raised for this discrepancy, if any."""
+        # Serialise raisers of one reconciliation until the commit.
+        if self.session.get_bind().dialect.name == "postgresql":
+            self.session.execute(
+                select(func.pg_advisory_xact_lock(func.hashtext(request.reconciliation_id)))
+            )
+        return self.session.scalar(
+            select(ExceptionRecord)
+            .where(
+                ExceptionRecord.reconciliation_id == request.reconciliation_id,
+                ExceptionRecord.exception_type == request.exception_type,
+                ExceptionRecord.stated_amount_paise == request.stated_amount_paise,
+                ExceptionRecord.computed_amount_paise == request.computed_amount_paise,
+            )
+            .order_by(ExceptionRecord.created_at, ExceptionRecord.id)
+            .limit(1)
+        )
+
+    def _draft_for(self, record: ExceptionRecord) -> QueryDraft:
+        draft = self.session.scalar(
+            select(QueryDraft).where(QueryDraft.exception_id == record.id)
+        )
+        # Each exception is committed together with its query draft.
+        if draft is None:
+            raise ExceptionConflictError("exception has no query draft")
+        return draft
+
     def create_exception(self, request: ExceptionCreateRequest) -> ExceptionRead:
         statement = self.ingestion.get_statement(request.statement_id)
         if statement is None:
             raise StatementNotFoundError("statement not found")
         citation = self._verified_citation(request)
+        existing = self._find_existing(request)
+        if existing is not None:
+            return self._to_exception_read(existing, self._draft_for(existing))
         record = ExceptionRecord(
             reconciliation_id=request.reconciliation_id,
             statement_id=statement.id,

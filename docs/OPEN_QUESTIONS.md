@@ -71,4 +71,4 @@ Resolved — E2-001 to E5-002 fixed and the listed engine test gaps covered.
 
 
 ### Ports adapters / 501 stubs
-Open — sync adapters (`build_ports`) exist but are not wired; 5 endpoints return `501 service_not_available`. Wiring and async/sync boundary verification pending.
+Resolved 2026-12-26 — `get_ports()` uses `build_ports(session)`.

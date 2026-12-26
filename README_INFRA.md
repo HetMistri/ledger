@@ -66,9 +66,8 @@ image and starts `db` + `backend`), then runs the Vite frontend in the foregroun
 
 Ctrl+C stops the frontend and runs `docker compose down` through the EXIT trap.
 
-The backend service inside its container starts uvicorn directly. Neither
-`start.sh` nor the container runs Alembic migrations, so the schema must be at
-head before the API is used. If you need to run the backend directly on the host
+The backend service inside its container starts uvicorn directly. The container
+applies Alembic migrations before it starts serving. If you need to run the backend directly on the host
 (no Docker), create `backend/.env` from `backend/.env.example` and run, from
 `backend/`:
 
@@ -111,8 +110,7 @@ with the Vite `/v1` -> `http://localhost:8000` proxy.
 - The bundled Compose database uses hardcoded local credentials `postgres`/`postgres`.
   Edit `docker-compose.yml` (both `POSTGRES_PASSWORD` and the backend `DATABASE_URL`)
   for anything non-local.
-- Backend code is implemented, but neither `start.sh` nor the container runs Alembic
-  migrations; the schema must be at head before the API is used. Rebuild the backend
+- The container applies migrations on startup. Rebuild the backend
   image after backend changes (the dev scripts do not hot-reload the container; the
   compose bind mount maps `./backend` to `/app/backend`, while the container's CMD
   runs from `/app`).

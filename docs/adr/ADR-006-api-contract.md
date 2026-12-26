@@ -40,4 +40,4 @@ Person D must expose the 9 documented `/v1/*` endpoints while Person B (extracti
 
 ## Implementation note (2026-12-25 audit)
 
-Sync service adapters exist in `backend/app/api/ports.py` (`build_ports(session)`) but `get_ports()` returns `default_ports()` stubs, so extraction/approval/activation/reconciliation endpoints return `501 service_not_available`. Wire adapters to enable those 5 endpoints.
+Update (2026-12-26): `get_ports()` now uses `build_ports(session)`, so the five endpoints that returned `501 service_not_available` are live.
