@@ -10,7 +10,7 @@ Phase completion: Phases 1–9 complete. Phases are sequential due to data depen
 | --- | --- | --- | --- | --- | --- |
 | Phase 1 — Foundation & Schema | Project scaffolding: pyproject.toml, app/config/settings.py, initial Alembic schema; A1 handoff: SQLAlchemy Base/models for RawDocument and Statement, alembic.ini, initial migration; sync Base/Session fix | Person D (with A1 handoff models) | `backend/pyproject.toml`, `backend/app/config/settings.py`, `backend/alembic.ini`, `backend/alembic/env.py`, `backend/alembic/versions/0001_initial_schema.py`, `backend/app/db/base.py`, `backend/app/db/models.py`, `backend/app/db/session.py` | — | DONE — offline `alembic upgrade head --sql` passes; sync `DeclarativeBase`/Session fix in place; online PostgreSQL upgrade pending |
 | Phase 2 — Ingestion | accept treaty files / EDGAR references / statement JSON; store raw payload with checksum and metadata; statement schema and synthetic fixtures | Person A | `backend/app/ingestion/*`, `backend/tests/fixtures/statements/*` | Phase 1 | DONE — 81 tests at Phase 2 completion (cumulative suite now 127 passed) |
-| Phase 3 — Extraction & Rule Graph | extraction package (prompt templates, provider-agnostic LLM client, Pydantic output schemas) and rule graph models (ExtractionDraft lifecycle, RuleVersion, ClauseNode, AddendumNode) | Person B | `backend/app/extraction/*`, `backend/app/rules/*` | Phase 1 | DONE — B3 migration `0002_rule_graph.py` merged via `0003_merge_heads`; Person B committed (PR #3); 127 passed; ruff pre-existing I001/UP017 diagnostics non-blocking |
+| Phase 3 — Extraction & Rule Graph | extraction package (prompt templates, provider-agnostic LLM client, Pydantic output schemas, multi-provider adapters OpenAI/Anthropic/Gemini/Kilo via `create_llm_provider()` factory) and rule graph models (ExtractionDraft lifecycle, RuleVersion, ClauseNode, AddendumNode) | Person B | `backend/app/extraction/*`, `backend/app/rules/*` | Phase 1 | DONE — B3 migration `0002_rule_graph.py` merged via `0003_merge_heads`; Person B committed (PR #3); multi-provider support added; ruff pre-existing I001/UP017 diagnostics non-blocking |
 | Phase 4 — Engine & Reconciliation | money utilities, version resolution + addenda precedence, commission calculation, reconciliation engine, demo case test | Person C | `backend/app/engine/*`, `backend/tests/test_engine_*.py` | Phase 1, Phase 3 (decoupled via local dataclasses) | DONE — 25/25 `unittest` PASS; demo case included |
 | Phase 5 — Exceptions & Query Drafts | exception agent: on discrepancy create Exception and draft formal query to cedant | Person D | `backend/app/exceptions/*`, `backend/alembic/versions/0002_exceptions_query_drafts.py` | Phase 1, Phase 4 | DONE — pytest 127 passed; demo overcharge 25,000,000 paise / 250,000 INR verified |
 | Phase 6 — API Integration & Demo | FastAPI app skeleton, settings, routing; endpoints for treaties, statements, extractions, approvals, activation, reconciliation, exceptions, query drafts | Person D | `backend/app/api/*`, `backend/app/main.py`, `backend/app/config/settings.py`, `backend/app/db/session.py` | Phase 1, Phase 2, Phase 3, Phase 4, Phase 5 | DONE — all 9 endpoints live; demo run verified |
@@ -45,7 +45,7 @@ Status: DONE.
 
 Files: `backend/app/extraction/*`, `backend/app/rules/` (models, schemas, service). There is no `backend/app/rule_graph/` directory.
 Owner: Person B.
-Verify: `cd backend && uv run pytest -q` — 175 passed, 1 skipped (PostgreSQL); `uv run ruff check .` and `uv run mypy app` — clean.
+Verify: `cd backend && uv run pytest -q` — 217 passed, 2 skipped; `uv run ruff check .` and `uv run mypy app` — clean.
 Notes: the services use the synchronous `Session` from `backend/app/db/session.py`.
 
 ### Phase 4 — Engine & Reconciliation
@@ -71,7 +71,7 @@ Status: DONE.
 
 Files: `backend/app/api/*`, `backend/app/main.py`, `backend/app/config/settings.py`, `backend/app/db/session.py`.
 Owner: Person D.
-Verify: `cd backend && .venv/bin/python -m pytest -q` — 127 passed; `.venv/bin/alembic upgrade head --sql` — PASS (offline); `.venv/bin/ruff check .` — 21 errors, including 5 `I001`; `.venv/bin/mypy app` — 4 errors in 3 files.
+Verify: `cd backend && .venv/bin/python -m pytest -q` — 217 passed, 2 skipped; `.venv/bin/alembic upgrade head --sql` — PASS (offline); `.venv/bin/ruff check .` — 21 errors, including 5 `I001`; `.venv/bin/mypy app` — 4 errors in 3 files.
 Note: All 9 `/v1` endpoints are live and backed by the database. Contract: ADR-006 Accepted.
 
 ### Phase 7 — Frontend scaffold

@@ -55,6 +55,13 @@ class ExtractionCreateRequest(StrictApiModel):
     payload: dict[str, Any]
 
 
+class ExtractionFromDocumentRequest(StrictApiModel):
+    raw_document_id: Annotated[str, Field(min_length=1, max_length=36)]
+    contract_code: Annotated[str, Field(min_length=1)]
+    draft_type: Literal["clause", "addendum", "statement"]
+    document_text: Annotated[str, Field(min_length=1)]
+
+
 class ExtractionDecisionRequest(StrictApiModel):
     decision: Literal["approve", "reject"]
 
@@ -101,6 +108,7 @@ __all__ = [
     "ExtractionCreateRequest",
     "ExtractionDecisionRequest",
     "ExtractionDraftRead",
+    "ExtractionFromDocumentRequest",
     "QueryDraftCreateRequest",
     "QueryDraftRead",
     "RawDocumentRead",

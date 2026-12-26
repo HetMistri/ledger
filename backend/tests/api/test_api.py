@@ -14,6 +14,7 @@ V1_PATHS = {
     "/v1/rule-versions/{version_id}/activate",
     "/v1/rules/approvals/{extraction_id}",
     "/v1/rules/extractions",
+    "/v1/rules/extractions/from-document",
     "/v1/statements",
     "/v1/treaties",
 }

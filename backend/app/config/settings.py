@@ -18,6 +18,17 @@ class Settings(BaseSettings):
     TL_API_TOKEN_ANALYST: str | None = None
     TL_API_TOKEN_ADMIN: str | None = None
 
+    # LLM provider selection. "openai" keeps the existing HttpLLMProvider
+    # default behavior when the factory is not used; LLMClient() itself is
+    # unchanged and always defaults to HttpLLMProvider.
+    LLM_PROVIDER: Literal["openai", "gemini", "anthropic", "kilo"] = "openai"
+    # Provider API keys are read from environment variables only by the
+    # provider adapters and are never hardcoded or logged.
+    OPENAI_API_KEY: str | None = None
+    GEMINI_API_KEY: str | None = None
+    ANTHROPIC_API_KEY: str | None = None
+    KILO_API_KEY: str | None = None
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

@@ -18,9 +18,9 @@ Status: DONE — Deliverables: 3/3 (A1, A2, A3).
 
 Phase ownership: Phase 3 — Extraction & Rule Graph (all tasks below).
 
-Status: IMPLEMENTED — Deliverables: 3/3 (B1, B2, B3).
+Status: IMPLEMENTED — Deliverables: 3/3 (B1, B2, B3); multi-provider LLM support complete (OpenAI/Anthropic/Gemini/Kilo via `create_llm_provider()` factory).
 
-- B1: extraction package: prompt templates, provider-agnostic LLM client, Pydantic output schemas for clause/addendum/statement extraction drafts. — Phase 3
+- B1: extraction package: prompt templates, provider-agnostic LLM client, Pydantic output schemas, multi-provider adapters OpenAI/Anthropic/Gemini/Kilo via `create_llm_provider()` factory for clause/addendum/statement extraction drafts. — Phase 3
 - B2: rule graph models: ExtractionDraft lifecycle pending/approved/rejected, RuleVersion, ClauseNode, AddendumNode; approval state machine. — Phase 3
 - B3: Alembic migration 0002_rule_graph.py → alembic/versions/0002_rule_graph.py (creates extraction_drafts, rule_versions, clause_nodes, addendum_nodes). — Phase 3 — Status: IMPLEMENTED (committed, pushed on branch person-b-extraction-rule-graph)
 
@@ -105,7 +105,7 @@ Each phase has one owner. Task IDs below map to the per-person lists above; sub-
 - D1: FastAPI app skeleton, settings, routing (reuse from Phase 1) → app/api/
 - D1d: Endpoint contracts for all 9 endpoints: POST /v1/treaties, POST /v1/statements, POST /v1/rules/extractions, POST /v1/rules/approvals/{extraction_id}, POST /v1/rule-versions/{version_id}/activate, POST /v1/reconcile, GET /v1/reconcile/{reconciliation_id}, POST /v1/exceptions, POST /v1/query-drafts → app/api/routes.py
 - D1e: Integration tests → tests/api/test_api.py, tests/api/test_rule_flow.py
-- Verification: pytest — 173 passed, 1 skipped (PostgreSQL); 171 passed, 3 skipped (SQLite); demo flow run in the browser
+- Verification: pytest — 174 passed, 2 skipped (PostgreSQL); 171 passed, 3 skipped (SQLite); demo flow run in the browser
 
 ### Phase 7 — Frontend scaffold — Owner: Person E
 
@@ -136,7 +136,7 @@ Each phase has one owner. Task IDs below map to the per-person lists above; sub-
 |---|---|---|---|---|---|---|
 | 1 | Foundation & Schema | Person D | COMPLETE | 100% | pyproject.toml, app/config/settings.py, alembic.ini, alembic/versions/0001_initial_schema.py, alembic/env.py | Offline `alembic upgrade head --sql` passes; online PostgreSQL upgrade pending |
 | 2 | Ingestion | Person A | DONE | 100% | app/ingestion/, tests/fixtures/statements/ | 81 passed, 1 POSIX-only skip (per IMPLEMENTATION_PLAN) |
-| 3 | Extraction & Rule Graph | Person B | DONE | 100% | app/extraction/, app/rules/ | B1–B3 complete; committed on branch `person-b-extraction-rule-graph`, merged via PR #3; pytest 127 passed |
+| 3 | Extraction & Rule Graph | Person B | DONE | 100% | app/extraction/, app/rules/ | B1–B3 complete; multi-provider support added; committed on branch `person-b-extraction-rule-graph`, merged via PR #3; pytest 217 passed, 2 skipped |
 | 4 | Engine & Reconciliation | Person C | DONE | 100% | app/engine/ | 25/25 `unittest` PASS incl. demo case |
 | 5 | Exceptions & Query Drafts | Person D | DONE | 100% | app/exceptions/, alembic/versions/0002_exceptions_query_drafts.py | pytest 127 passed incl. demo overcharge (25,000,000 paise / 250,000 INR) |
 | 6 | API Integration & Demo | Person D | DONE | 100% | app/api/, app/main.py, app/reconciliation/ | All 9 endpoints live; demo flow verified |
@@ -158,7 +158,7 @@ All nine phases are complete.
 
 ### Completed (branch `feat/complete-outstanding-tasks`, PR #10)
 
-Verified 2026-12-25: backend 173 passed, 1 skipped (PostgreSQL); 171 passed, 3 skipped (SQLite); ruff and mypy clean; frontend tests, lint and build pass.
+Verified 2026-12-26: backend 174 passed, 2 skipped (PostgreSQL); 171 passed, 3 skipped (SQLite); ruff and mypy clean; frontend tests, lint and build pass.
 
 - [x] Extraction drafts, approval/rejection and rule version activation are stored in the database (previously placeholders).
 - [x] Reconciliation runs on the stored statement and active rules, and its results are stored (previously hardcoded).
@@ -182,6 +182,9 @@ Verified 2026-12-25: backend 173 passed, 1 skipped (PostgreSQL); 171 passed, 3 s
 - [x] `start.sh`, `start.ps1` and the browser flow run on 2026-12-26.
 - [x] Services reconnected (they had been switched back to `501` stubs).
 - [x] Migrations now use the same database as the app; without `DATABASE_URL` they used a different SQLite file.
+
+### LLM configuration / deployment step
+- [ ] **LLM provider configuration for live extraction:** configure `LLM_PROVIDER` (openai|gemini|anthropic|kilo, default openai) plus the matching provider API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `KILO_API_KEY`) in the backend environment / `.env` before the LLM-powered extraction path can run; `POST /v1/rules/extractions` currently wires only the pre-validated payload path (`create_extraction_draft`).
 
 ### Decisions needed from the project owner (as of 2026-12-26)
 

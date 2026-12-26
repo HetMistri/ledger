@@ -15,6 +15,10 @@ from app.rules.service import RulesService
 class ExtractionPort(Protocol):
     def create_extraction_draft(self, *, raw_document_id: str, payload: dict[str, Any]) -> dict[str, Any]: ...
 
+    def create_extraction_draft_from_document(
+        self, *, raw_document_id: str, contract_code: str, draft_type: str, document_text: str
+    ) -> dict[str, Any]: ...
+
 
 class RuleVersionPort(Protocol):
     def decide_extraction(self, *, extraction_id: str, decision: str, actor_id: str) -> dict[str, Any]: ...
@@ -39,6 +43,12 @@ class _UnavailableExtractionService:
     """Stub that raises ServiceUnavailableError for FastAPI dependency injection."""
 
     def create_extraction_draft(self, *, raw_document_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        from app.api.errors import ServiceUnavailableError
+        raise ServiceUnavailableError("extraction service")
+
+    def create_extraction_draft_from_document(
+        self, *, raw_document_id: str, contract_code: str, draft_type: str, document_text: str
+    ) -> dict[str, Any]:
         from app.api.errors import ServiceUnavailableError
         raise ServiceUnavailableError("extraction service")
 

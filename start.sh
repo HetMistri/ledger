@@ -4,6 +4,7 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 BACKEND_DIR="${ROOT_DIR}/backend"
+COMPOSE_DIR="${ROOT_DIR}"
 FRONTEND_DIR="${ROOT_DIR}/frontend"
 
 FRONTEND_PID=""
@@ -25,7 +26,7 @@ cleanup() {
     # Stop backend containers
     echo "==> Stopping backend containers..."
     (
-        cd "${BACKEND_DIR}"
+        cd "${COMPOSE_DIR}"
         docker compose down
     ) || true
 
@@ -44,7 +45,7 @@ echo "==> Starting TreatyLedger (development mode)"
 echo "==> Starting backend..."
 
 (
-    cd "${BACKEND_DIR}"
+    cd "${COMPOSE_DIR}"
     docker compose up --build -d
 )
 

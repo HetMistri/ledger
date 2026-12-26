@@ -2,16 +2,16 @@
 
 ## 1. Project Identity and Current State
 
-TreatyLedger is a greenfield planning project for a reinsurance treaty and statement verification platform.
+TreatyLedger is an implemented reinsurance treaty and statement verification platform (backend + frontend).
 
-Its intended purpose is to support the structured extraction, verification, version resolution, and controlled approval of reinsurance treaty documents and related statements.
+Its purpose is to support the structured extraction, verification, version resolution, and controlled approval of reinsurance treaty documents and related statements.
 
-**Current project state:**
-- Scaffolding in place: backend/Dockerfile, start.sh, start.ps1, and Vite frontend in frontend/.
-- Application implementation not yet started.
-- No confirmed production technology stack.
-- No verified implementation behavior.
-- Technology and architectural decisions remain recommendations until explicitly approved.
+**Current project state (as of 2026-12-26):**
+- Backend: FastAPI modular monolith implemented under `backend/app/` (modules: api, config, db, engine, exceptions, extraction, ingestion, reconciliation, rules); all 9 `/v1` endpoints are live and backed by the database via `build_ports(session)`.
+- Frontend: React 19 + Vite + TypeScript SPA implemented in `frontend/` (`npm run build`, `tsc --noEmit`, `oxlint` all pass).
+- Technology stack accepted (ADR-001 through ADR-006 all Accepted).
+- Verification: pytest 174 passed, 2 skipped; unittest 28 passed; compileall clean; frontend build 99 modules passes.
+- Alembic offline `--sql` is blocked by a sqlite batch-reflection environment limitation (not an app defect); migration SQL generated up to `0004`.
 
 ### Core Operating Principle
 

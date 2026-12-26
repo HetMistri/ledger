@@ -9,7 +9,7 @@ TreatyLedger is a reinsurance treaty and statement verifier. It ingests treaty a
 | Component | Responsibility | Inputs/Outputs | Status |
 | --- | --- | --- | --- |
 | Ingestion | Accept treaty files, EDGAR references, and statement JSON; store each raw payload with a checksum and metadata | Treaty files, EDGAR references, statement JSON → RawDocument | Implemented (`app/ingestion/*`; API `POST /v1/treaties`, `POST /v1/statements`) |
-| LLM Extraction | Extract treaty clauses, addenda, and statement extraction drafts using a provider-agnostic structured-output LLM client (Recommended — pending final approval) | RawDocument → ExtractionDraft (clause, addendum, statement extraction drafts) | Implemented at model/service level (`app/extraction/*`, `app/rules/models.py`); API `POST /v1/rules/extractions` |
+| LLM Extraction | Extract treaty clauses, addenda, and statement extraction drafts using a provider-agnostic LLM client with pluggable provider adapters (OpenAI, Anthropic, Gemini, Kilo Code Gateway) selected by `LLM_PROVIDER` via `create_llm_provider()`; API keys read from env vars only | RawDocument → ExtractionDraft (clause, addendum, statement extraction drafts) | Implemented at model/service level (`app/extraction/*`, `app/rules/models.py`); API `POST /v1/rules/extractions` live (pre-validated payload path) |
 | Rule Graph Store | Persist RawDocument, Statement, ExtractionDraft, RuleVersion, ClauseNode, AddendumNode, ReconciliationResult, Exception, and QueryDraft | Ingestion/LLM Extraction outputs → persisted graph entities | Implemented (`app/rules/models.py`, migrations `0002_rule_graph` and `0002_exceptions_query_drafts` merged by `0003_merge_heads`) |
 | Deterministic Engine | Select the active clause version and active addenda for a contract and date, compute premiums and commissions, and reconcile computed values against the statement | Statement, active rule graph → ReconciliationResult with citations | Implemented (`app/engine/*`; 25 unittest tests incl. demo case); API `POST /v1/reconcile`, `GET /v1/reconcile/{reconciliation_id}` |
 | Exception Agent | On discrepancy, create an Exception and draft a formal query to the cedant | ReconciliationResult → Exception, QueryDraft | Implemented (`app/exceptions/service.py`); endpoints live |
@@ -22,7 +22,7 @@ Endpoint status: All 9 `/v1` endpoints are live and backed by the database. `get
 
 1. Ingestion: treaty files, EDGAR references, and statement JSON are accepted via `POST /v1/treaties` (raw `application/octet-stream` bytes plus a `filename` query parameter) and `POST /v1/statements` (statement JSON). EDGAR is reference-only (metadata plus checksum; no live retrieval).
 2. Store raw: each payload is stored as a `RawDocument` with a SHA-256 checksum and metadata; statement JSON is stored with its own checksum and a `Statement` row (contract, period, line items).
-3. LLM extraction: `POST /v1/rules/extractions` takes `{raw_document_id, payload}`, where the payload carries `contract_code`, `draft_type` and the fields of the matching schema in `app/extraction/schemas.py`. Invalid payloads are rejected (422); valid ones are stored as pending `ExtractionDraft`s.
+3. LLM extraction: two paths. `POST /v1/rules/extractions` takes `{raw_document_id, payload}`, where the payload carries `contract_code`, `draft_type` and the fields of the matching schema in `app/extraction/schemas.py`. Invalid payloads are rejected (422); valid ones are stored as pending `ExtractionDraft`s via `create_extraction_draft` (the pre-validated payload path). The LLM-powered path `create_extraction_draft_from_document(raw_document_id, contract_code, draft_type, document_text)` reads raw document text, calls the configured provider via `LLMClient.extract_structured`, re-validates structured output against the schema, and persists a pending draft. Provider selection is via `LLM_PROVIDER` (default `openai`); API keys are `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `KILO_API_KEY`. Provider HTTP errors map to typed `LLMProviderError`s (retryable: 429/5xx) and surface as 422/502/503 API errors without echoing document content.
 4. Draft lifecycle: `pending` → `approved` or `rejected`, both terminal (`app/rules/service.py`); a second decision returns 409.
 5. Promotion: approving a clause or addendum draft creates an inactive `RuleVersion` holding that one node, and returns its `rule_version_id`.
 6. Activation: explicit, admin only. It requires the version's own draft to be approved and refuses (409) anything that would tie with an active rule under ADR-002. Active versions accumulate (base clause plus addenda); there is no deactivation endpoint yet.
@@ -32,6 +32,34 @@ Endpoint status: All 9 `/v1` endpoints are live and backed by the database. `get
 10. Exceptions and queries: on discrepancy, an `Exception` is created and a formal `QueryDraft` is drafted with deterministic template wording (`app/exceptions/service.py`); `POST /v1/exceptions` and `POST /v1/query-drafts` are live, and a duplicate query draft for the same exception returns 200. An exception must cite a stored reconciliation of the same statement, with matching type, amounts and citation; `needs_review` is allowed only for results that did not pass.
 
 Endpoint wiring notes: `app/api/ports.py` builds the services on the request's synchronous session.
+
+## LLM Providers & Extraction Paths
+
+### Provider-agnostic design
+
+`app/extraction/providers.py` defines thin provider adapters, each translating `complete(messages)` into its provider's chat API and returning raw assistant text:
+
+- `OpenAIProvider` — OpenAI `/chat/completions`, `Authorization: Bearer <OPENAI_API_KEY>`, default model `gpt-4o`.
+- `AnthropicProvider` — Anthropic Messages API `/v1/messages`, `x-api-key: <ANTHROPIC_API_KEY>` plus `anthropic-version`, default model `claude-3-5-sonnet-20241022`.
+- `GeminiProvider` — Google Gemini `generateContent`, `Authorization: Bearer <GEMINI_API_KEY>`, default model `gemini-1.5-pro`.
+- `KiloCodeGatewayProvider` — OpenAI-compatible chat completions, `Authorization: Bearer <KILO_API_KEY>`, default model `kilo-auto/free`.
+
+The factory `create_llm_provider(provider_name=None)` selects the provider from the `LLM_PROVIDER` environment variable (default `openai`) and raises `LLMProviderError` for unknown names. `LLMClient` keeps its existing `HttpLLMProvider` default when the factory is not used, so unsetting `LLM_PROVIDER` leaves default client behavior unchanged.
+
+Retry, validation, and idempotency are owned by `LLMClient`; providers remain interchangeable and the retry policy is consistent across providers. Transport errors map to typed `LLMProviderError`s; status codes 429/500/502/503/504 are retryable; other 4xx are permanent. API keys are read from environment variables only and are never hardcoded or included in exception messages.
+
+### Two extraction paths
+
+| Path | Function | Input | Behavior |
+| --- | --- | --- | --- |
+| Pre-validated payload | `create_extraction_draft(raw_document_id, payload)` | `contract_code`, `draft_type`, schema-matched fields | Validates payload against `app/extraction/schemas.py`; stores pending `ExtractionDraft`. Rejected with 422 on invalid payload. |
+| LLM-powered | `create_extraction_draft_from_document(raw_document_id, contract_code, draft_type, document_text)` | Raw document text | Selects provider via `LLM_PROVIDER`; calls `LLMClient.extract_structured` with the type-specific prompt and schema; re-validates output; stores pending `ExtractionDraft`. Surfaces 404 (missing document), 422 (invalid draft type / empty text / invalid LLM output), 502/503 (provider unavailable or misconfigured). |
+
+Both paths produce the same draft shape (`draft_to_dict`) and leave the draft `pending` for human approval before promotion.
+
+### POST /v1/rules/extractions wiring status
+
+`POST /v1/rules/extractions` is live and backed by the database. It wires the pre-validated payload path (`create_extraction_draft`) through `ExtractionPort` in `app/api/ports.py`. The LLM-powered path (`create_extraction_draft_from_document`) is implemented at the service layer but is not yet wired into an endpoint; it requires `LLM_PROVIDER` plus the matching provider API key to be configured before live extraction can run.
 
 ## Version Resolution & Addendum Precedence
 

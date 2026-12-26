@@ -20,6 +20,7 @@ from app.api.schemas import (
     ExtractionCreateRequest,
     ExtractionDecisionRequest,
     ExtractionDraftRead,
+    ExtractionFromDocumentRequest,
     QueryDraftCreateRequest,
     QueryDraftRead,
     RawDocumentRead,
@@ -121,6 +122,24 @@ def create_extraction(
 ) -> dict[str, Any]:
     return ports.extraction.create_extraction_draft(
         raw_document_id=body.raw_document_id, payload=body.payload
+    )
+
+
+@router.post(
+    "/rules/extractions/from-document",
+    status_code=201,
+    response_model=ExtractionDraftRead,
+)
+async def create_extraction_from_document(
+    body: ExtractionFromDocumentRequest,
+    _auth: Annotated[AuthContext, Depends(require_role("analyst"))],
+    ports: Annotated[ServicePorts, Depends(get_ports)],
+) -> dict[str, Any]:
+    return await ports.extraction.create_extraction_draft_from_document(
+        raw_document_id=body.raw_document_id,
+        contract_code=body.contract_code,
+        draft_type=body.draft_type,
+        document_text=body.document_text,
     )
 
 

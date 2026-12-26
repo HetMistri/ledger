@@ -12,6 +12,9 @@ Resolved (MVP scope) — approved 2026-12-25: reference-only ingestion (accessio
 ### LLM provider and prompt design (MVP: provider-agnostic client)
 Resolved — provider-agnostic interface. The LLM client accepts any provider via configuration (provider, API key, base URL, model) at runtime; not locked to a single vendor. Prompt templates defined per extraction type (clause, addendum, statement).
 
+### LLM provider configuration requirement for live extraction
+Open — the LLM-powered extraction path `create_extraction_draft_from_document` requires `LLM_PROVIDER` (openai|gemini|anthropic|kilo, default openai) plus the matching provider API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `KILO_API_KEY`) to be configured before live extraction can run. The `POST /v1/rules/extractions` endpoint currently wires only the pre-validated payload path (`create_extraction_draft`); wiring the LLM-powered path into an endpoint is pending. Extraction tests pass with a mocked `LLMClient` against no live provider.
+
 ### Auth model (roles analyst/admin for the endpoint permission assumptions)
 Resolved (MVP) — approved 2026-12-25 (ADR-006 Accepted): `TL_AUTH_MODE=local|bearer`; single `AuthContext` dependency; static `analyst`/`admin` tokens compared with `hmac.compare_digest`; deny-by-default `401`/`403` in bearer mode; non-PII `actor_id`; `/` and `/health` unauthenticated. Real user identity / SSO / PII-bearing auth remains Open.
 
